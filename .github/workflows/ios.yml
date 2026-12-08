@@ -1,0 +1,129 @@
+name: iOS
+
+# 构建、测试和截图都在这里跑，不在本机编译。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, test, screenshots
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      DERIVED_DATA: ${{ runner.temp }}/DerivedData
+      RESULT_BUNDLE: ${{ runner.temp }}/Global.xcresult
+      SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Core logic tests
+        run: swift test --package-path ios/Packages/NutritionCore
+
+      - name: Generate Xcode project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd ios
+          xcodegen generate
+
+      - name: Pick a simulator
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          python3 - "$RUNNER_TEMP/devices.json" >> "$GITHUB_ENV" <<'PY'
+          import json, re, sys
+          devices = json.load(open(sys.argv[1]))["devices"]
+          best = None
+          for runtime, entries in devices.items():
+              match = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if not match:
+                  continue
+              version = (int(match.group(1)), int(match.group(2)))
+              if version < (18, 0):
+                  continue
+              for entry in entries:
+                  name = entry["name"]
+                  if not name.startswith("iPhone") or not entry.get("isAvailable", True):
+                      continue
+                  # 优先最新系统上的标准尺寸 Pro 机型。
+                  score = (version, "Pro" in name and "Max" not in name, name)
+                  if best is None or score > best[0]:
+                      best = (score, entry["udid"], name, runtime)
+          if best is None:
+              sys.exit("没有可用的 iOS 18 及以上的 iPhone 模拟器")
+          print(f"SIM_UDID={best[1]}")
+          print(f"SIM_NAME={best[2]}")
+          sys.stderr.write(f"Using {best[2]} on {best[3]}\n")
+          PY
+
+      - name: Build and run UI tests (Global)
+        env:
+          # 以 TEST_RUNNER_ 开头的变量会传给测试进程，测试把截图写到这个目录。
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+        run: |
+          set -o pipefail
+          mkdir -p "$SCREENSHOT_DIR"
+          if command -v xcbeautify >/dev/null; then FORMAT="xcbeautify --renderer github-actions"; else FORMAT="cat"; fi
+          xcodebuild test \
+            -project ios/NutritionAgent.xcodeproj \
+            -scheme Global \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath "$DERIVED_DATA" \
+            -resultBundlePath "$RESULT_BUNDLE" \
+            | $FORMAT
+
+      - name: Build (CN)
+        run: |
+          set -o pipefail
+          if command -v xcbeautify >/dev/null; then FORMAT="xcbeautify --renderer github-actions"; else FORMAT="cat"; fi
+          xcodebuild build \
+            -project ios/NutritionAgent.xcodeproj \
+            -scheme CN \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            -derivedDataPath "$DERIVED_DATA" \
+            | $FORMAT
+
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p "$SCREENSHOT_DIR"
+          ls -la "$SCREENSHOT_DIR" || true
+          # 测试没能直接写出截图时，从结果包里导出。
+          if [ -z "$(ls -A "$SCREENSHOT_DIR")" ] && [ -d "$RESULT_BUNDLE" ]; then
+            xcrun xcresulttool export attachments --path "$RESULT_BUNDLE" --output-path "$SCREENSHOT_DIR" || true
+          fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcresult
+          path: ${{ runner.temp }}/Global.xcresult
+          if-no-files-found: ignore
+          retention-days: 7

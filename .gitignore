@@ -1,0 +1,18 @@
+.DS_Store
+
+# Xcode 工程由 XcodeGen 生成
+ios/*.xcodeproj
+ios/Config/Generated/
+xcuserdata/
+DerivedData/
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# 密钥不进仓库
+.env
+*.p8
+*.mobileprovision

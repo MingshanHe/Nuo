@@ -1,0 +1,10 @@
+// 国际版：在中国大陆以外上架。
+PRODUCT_BUNDLE_IDENTIFIER = app.nutritionagent.global
+APP_DISPLAY_NAME = Nuo
+APP_REGION = global
+
+// 后端主机名（不带 https://）。留空时 App 运行在本机模式。
+API_HOST =
+
+// 这个版本支持的登录方式。
+AUTH_PROVIDERS = apple,google,email

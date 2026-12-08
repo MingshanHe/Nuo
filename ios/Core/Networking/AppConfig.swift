@@ -1,0 +1,35 @@
+import Foundation
+
+/// 两个构建目标（国际版、国内版）的差异都从这里读，取值来自各自的 xcconfig。
+enum AppConfig {
+    enum Region: String {
+        case global, cn
+        var label: String { self == .cn ? "国内版" : "国际版" }
+    }
+
+    private static func string(_ key: String) -> String {
+        (Bundle.main.object(forInfoDictionaryKey: key) as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+    }
+
+    static var region: Region { Region(rawValue: string("AppRegion")) ?? .global }
+
+    /// 后端地址。为空时 App 运行在本机模式：数据只存本机，推荐由本机规则引擎给出。
+    static var apiBaseURL: URL? {
+        let host = string("APIHost")
+        guard !host.isEmpty else { return nil }
+        return URL(string: "https://\(host)")
+    }
+
+    static var isLocalMode: Bool { apiBaseURL == nil }
+
+    /// 这个版本支持的登录方式；国内版不含 Google 登录。
+    static var authProviders: [String] {
+        string("AuthProviders").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    static var version: String {
+        let short = string("CFBundleShortVersionString")
+        let build = string("CFBundleVersion")
+        return build.isEmpty ? short : "\(short) (\(build))"
+    }
+}

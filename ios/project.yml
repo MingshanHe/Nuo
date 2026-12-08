@@ -1,0 +1,100 @@
+# XcodeGen 工程描述。NutritionAgent.xcodeproj 由它生成，不提交到仓库。
+# 生成：cd ios && xcodegen generate
+name: NutritionAgent
+
+options:
+  bundleIdPrefix: app.nutritionagent
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: zh-Hans
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+
+packages:
+  NutritionCore:
+    path: Packages/NutritionCore
+
+# 一套代码、两个构建目标：国际版和国内版。差异只在各自的 xcconfig 里。
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Features
+      - Core
+    dependencies:
+      - package: NutritionCore
+    info:
+      path: Config/Generated/${target_name}-Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+        AppRegion: $(APP_REGION)
+        APIHost: $(API_HOST)
+        AuthProviders: $(AUTH_PROVIDERS)
+        NSCameraUsageDescription: 拍下这一餐，用来记录饮食。照片只保存在这台设备上。
+        NSHealthShareUsageDescription: 读取体重和运动消耗，用来显示体重曲线和估算每日目标。
+        NSHealthUpdateUsageDescription: 把你记录的饮食热量、营养素和饮水写入 Apple 健康。
+    entitlements:
+      path: Config/Generated/${target_name}.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+
+targets:
+  NutritionAgentGlobal:
+    templates:
+      - App
+    configFiles:
+      Debug: Config/Global.xcconfig
+      Release: Config/Global.xcconfig
+
+  NutritionAgentCN:
+    templates:
+      - App
+    configFiles:
+      Debug: Config/CN.xcconfig
+      Release: Config/CN.xcconfig
+
+  NutritionAgentUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: NutritionAgentGlobal
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: NutritionAgentGlobal
+        PRODUCT_BUNDLE_IDENTIFIER: app.nutritionagent.uitests
+
+schemes:
+  Global:
+    build:
+      targets:
+        NutritionAgentGlobal: all
+        NutritionAgentUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - NutritionAgentUITests
+  CN:
+    build:
+      targets:
+        NutritionAgentCN: all
+    run:
+      config: Debug

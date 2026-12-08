@@ -1,0 +1,10 @@
+// 国内版：只在中国大陆上架。
+PRODUCT_BUNDLE_IDENTIFIER = app.nutritionagent.cn
+APP_DISPLAY_NAME = Nuo
+APP_REGION = cn
+
+// 后端主机名（不带 https://）。留空时 App 运行在本机模式。
+API_HOST =
+
+// 个人主体的国内版先只做 Apple 登录和邮箱登录。
+AUTH_PROVIDERS = apple,email
