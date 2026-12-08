@@ -22,13 +22,15 @@ jobs:
     name: Build, test, screenshots
     runs-on: macos-latest
     timeout-minutes: 45
-    env:
-      DERIVED_DATA: ${{ runner.temp }}/DerivedData
-      RESULT_BUNDLE: ${{ runner.temp }}/Global.xcresult
-      SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Paths
+        run: |
+          echo "DERIVED_DATA=$RUNNER_TEMP/DerivedData" >> "$GITHUB_ENV"
+          echo "RESULT_BUNDLE=$RUNNER_TEMP/Global.xcresult" >> "$GITHUB_ENV"
+          echo "SCREENSHOT_DIR=$RUNNER_TEMP/screenshots" >> "$GITHUB_ENV"
 
       - name: Toolchain
         run: |
