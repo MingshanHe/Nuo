@@ -62,7 +62,7 @@ def profiles(count: int, seed: int = 20261208) -> list[s.Profile]:
                                      liked_cuisines=rng.sample(["home", "sichuan", "cantonese", "western"], 1)),
             goals=s.Goals(goal=rng.choice(["loseFat", "gainMuscle", "maintain", "eatHealthy"]),
                           kcal_target=rng.choice([1500, 1800, 2000, 2400]), protein_target=rng.choice([60, 90, 120])),
-            kitchen=s.Kitchen(skill=rng.randint(0, 2),
+            kitchen=s.Kitchen(skill=rng.randint(1, 3),
                               equipment=[] if rng.random() < 0.6 else rng.sample(EQUIPMENT, rng.randint(2, 5))),
             onboarding_done=True,
         ))
