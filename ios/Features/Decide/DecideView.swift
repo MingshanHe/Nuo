@@ -212,6 +212,13 @@ struct CandidateCard: View {
     let recipe: Recipe
     let hideCalories: Bool
 
+    private var facts: String {
+        var parts = ["\(recipe.minutes) 分钟"]
+        if !hideCalories { parts.append(Fmt.kcalRange(candidate.nutrients)) }
+        parts.append("蛋白质 \(Fmt.int(candidate.nutrients.protein)) 克")
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         Card {
             HStack(alignment: .top, spacing: 14) {
@@ -222,17 +229,10 @@ struct CandidateCard: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.accent)
                         .multilineTextAlignment(.leading)
-                    HStack(spacing: 12) {
-                        Label("\(recipe.minutes) 分钟", systemImage: "clock")
-                        if !hideCalories {
-                            Label(Fmt.kcalRange(candidate.nutrients), systemImage: "flame")
-                        }
-                        Label("蛋白质 \(Fmt.int(candidate.nutrients.protein)) 克", systemImage: "bolt.heart")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    Text(verbatim: facts)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)

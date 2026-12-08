@@ -173,7 +173,8 @@ public struct LocalAdvisor: Sendable {
             score -= 2 * min(1, abs(n.kcal - budget) / max(budget, 1))
             if proteinGap >= 20 {
                 score += min(2, n.protein / 20)
-                if n.protein >= 25 {
+                let alreadyAboutProtein = ctx.states.contains(.postWorkout) && n.protein >= 30
+                if n.protein >= 25, !alreadyAboutProtein {
                     reasons.append(Reason(priority: 1, text: "今天还差 \(Int(proteinGap.rounded())) 克蛋白质，这道约有 \(Int(n.protein.rounded())) 克"))
                 }
             }

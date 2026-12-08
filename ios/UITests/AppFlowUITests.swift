@@ -55,6 +55,32 @@ final class AppFlowUITests: XCTestCase {
         snap("09-today-empty")
     }
 
+    /// 真实的本机存储（SwiftData）：建档和记录在重新启动后仍然在。
+    func testDataPersistsAcrossLaunches() {
+        let locale = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app = XCUIApplication()
+        app.launchArguments = ["-resetData"] + locale
+        app.launch()
+        let skip = element("onboarding.skip")
+        XCTAssertTrue(skip.waitForExistence(timeout: 30), "清空数据后应当回到建档页")
+        skip.tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        app.tabBars.buttons["记录"].tap()
+        let cup = element("water.quick.250")
+        XCTAssertTrue(cup.waitForExistence(timeout: 10))
+        cup.tap()
+        let logged = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "250 / 1500")).firstMatch
+        XCTAssertTrue(logged.waitForExistence(timeout: 10), "饮水没有记上")
+        app.terminate()
+
+        app.launchArguments = locale
+        app.launch()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "重新启动后画像没有保留")
+        app.tabBars.buttons["记录"].tap()
+        XCTAssertTrue(logged.waitForExistence(timeout: 10), "重新启动后饮水记录没有保留")
+        snap("50-after-relaunch")
+    }
+
     /// 主流程：今天吃什么 → 食谱 → 做菜模式 → 记录 → 轨迹 → 我。
     func testDecideCookLogAndTabs() {
         launch(["-demoData"])

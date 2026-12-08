@@ -12,6 +12,10 @@ struct NutritionAgentApp: App {
             ? InMemoryPersistence()
             : SwiftDataPersistence.makeDefault()
         let store = AppStore(persistence: persistence)
+        // 测试真实存储时，先清空上一次留下的数据。
+        if arguments.contains("-resetData") {
+            store.deleteAllData()
+        }
         if arguments.contains("-demoData") {
             store.seedDemoData()
         }

@@ -16,7 +16,7 @@ struct WaterCard: View {
                         .font(.headline)
                         .foregroundStyle(Theme.water)
                     Spacer()
-                    Text("\(total) / \(target) 毫升")
+                    Text(verbatim: "\(total) / \(target) 毫升")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()

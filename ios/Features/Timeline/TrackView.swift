@@ -249,6 +249,12 @@ struct TrendView: View {
                         .foregroundStyle(Color.secondary)
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 }
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisGridLine()
+                        AxisValueLabel(format: .dateTime.month(.defaultDigits).day())
+                    }
+                }
                 .frame(height: 150)
                 Text("虚线是每日目标 \(Int(target)) \(unit)。")
                     .font(.caption)
@@ -277,6 +283,12 @@ struct TrendView: View {
                     RuleMark(y: .value("目标", target))
                         .foregroundStyle(Color.secondary)
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                }
+                .chartXAxis {
+                    AxisMarks { _ in
+                        AxisGridLine()
+                        AxisValueLabel(format: .dateTime.month(.defaultDigits).day())
+                    }
                 }
                 .frame(height: 130)
             }
