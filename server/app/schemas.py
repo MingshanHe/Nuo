@@ -91,22 +91,23 @@ class TastePreferences(ApiModel):
 
 class Goals(ApiModel):
     goal: GoalKind = "eatHealthy"
-    kcal_target: int = Field(default=2000, ge=800, le=6000)
-    protein_target: int = Field(default=65, ge=10, le=400)
-    water_target_ml: int = Field(default=1500, ge=200, le=8000)
+    kcal_target: int = Field(default=2000, ge=500, le=10000)
+    protein_target: int = Field(default=65, ge=5, le=600)
+    water_target_ml: int = Field(default=1500, ge=100, le=10000)
     is_custom: bool = False
 
 
 class BodyInfo(ApiModel):
     sex: Sex | None = None
-    age: int | None = Field(default=None, ge=10, le=120)
-    height_cm: float | None = Field(default=None, ge=80, le=250)
-    weight_kg: float | None = Field(default=None, ge=20, le=400)
+    age: int | None = Field(default=None, ge=1, le=150)
+    height_cm: float | None = Field(default=None, ge=30, le=300)
+    weight_kg: float | None = Field(default=None, ge=1, le=1000)
     activity: ActivityLevel = "light"
 
 
 class Kitchen(ApiModel):
-    skill: int = Field(default=1, ge=0, le=2)
+    # 1 新手，2 会做家常菜，3 熟练。与 iOS 端一致。
+    skill: int = Field(default=1, ge=1, le=3)
     equipment: list[Equipment] = []
 
 
@@ -141,7 +142,8 @@ class MealItem(ApiModel):
     id: UUID
     food_id: str = Field(max_length=64)
     name: str = Field(max_length=255)
-    grams: float = Field(ge=0, le=5000)
+    # 范围放得宽：一条写错的记录不应该卡住整个同步。
+    grams: float = Field(ge=0, le=100_000)
     method: CookingMethod = "asIs"
     oil_level: OilLevel = "normal"
     confidence: float | None = None
@@ -162,14 +164,14 @@ class Meal(ApiModel):
 class Water(ApiModel):
     id: UUID
     date: Timestamp
-    ml: int = Field(ge=1, le=5000)
+    ml: int = Field(ge=1, le=20_000)
     drink: DrinkType = "water"
 
 
 class Weight(ApiModel):
     id: UUID
     date: Timestamp
-    kg: float = Field(ge=20, le=400)
+    kg: float = Field(gt=0, le=1000)
     from_health: bool = False
 
 

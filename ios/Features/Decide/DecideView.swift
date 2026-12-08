@@ -4,6 +4,7 @@ import NutritionCore
 /// 今天吃什么：点选场景，得到三个方案，每个附一句与画像相关的理由；可以带原因换一批。
 struct DecideView: View {
     @Environment(AppStore.self) private var store
+    @Environment(Backend.self) private var backend
     @Environment(\.dismiss) private var dismiss
 
     @State private var mealType = MealType.suggested(at: Date())
@@ -12,6 +13,12 @@ struct DecideView: View {
     @State private var excluded: Set<String> = []
     @State private var result: RecommendationEntry?
     @State private var visibleCount = 0
+    /// 正在等后端的方案。
+    @State private var loading = false
+    @State private var status: String?
+    /// 今天的模型次数用完了，这一批由规则给出。
+    @State private var limited = false
+    @State private var request: Task<Void, Never>?
 
     enum RerollReason: String, CaseIterable, Identifiable {
         case tooMuchWork = "太麻烦了"
@@ -40,7 +47,18 @@ struct DecideView: View {
                 optionsCard
                 if let result {
                     results(result)
-                } else {
+                }
+                if loading {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(status ?? "正在准备方案…")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 14)
+                    .accessibilityIdentifier("decide.loading")
+                } else if result == nil {
                     Button("给我三个方案") {
                         generate()
                     }
@@ -102,6 +120,10 @@ struct DecideView: View {
     }
 
     private func resetResult() {
+        request?.cancel()
+        loading = false
+        status = nil
+        limited = false
         result = nil
         excluded = []
         maxSpicy = nil
@@ -130,7 +152,8 @@ struct DecideView: View {
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, candidate in
                 if let recipe = store.library.recipe(candidate.recipeID) {
                     NavigationLink {
-                        RecipeDetailView(recipe: recipe, recommendationID: entry.id)
+                        // 方案还在陆续返回时，这条推荐的编号还没定下来。
+                        RecipeDetailView(recipe: recipe, recommendationID: loading ? nil : entry.id)
                     } label: {
                         CandidateCard(candidate: candidate, recipe: recipe, hideCalories: store.settings.hideCalories)
                     }
@@ -139,7 +162,7 @@ struct DecideView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            if visibleCount >= entry.candidates.count {
+            if visibleCount >= entry.candidates.count, !loading {
                 Menu {
                     ForEach(RerollReason.allCases) { reason in
                         Button(reason.rawValue) {
@@ -157,16 +180,79 @@ struct DecideView: View {
                 .accessibilityIdentifier("decide.reroll")
 
                 HStack(spacing: 6) {
-                    SourceTag(text: "本机规则引擎生成")
+                    SourceTag(text: backend.sourceLabel(engine: entry.engine))
+                        .accessibilityIdentifier("decide.source")
                     SourceTag(text: "营养为估算")
                     SourceTag(text: "忌口已由规则校验")
+                }
+                if limited {
+                    Text("今天的 AI 推荐次数用完了，这一批由规则给出。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
     }
 
-    private func generate() {
-        show(store.decide(mealType: mealType, minutesAvailable: minutes, maxSpicy: maxSpicy, excluded: excluded))
+    /// 后端可用时由它给方案（模型挑选和措辞，代码校验）；否则由本机的规则引擎给。
+    private func generate(cap: Int? = nil, reason: RerollReason? = nil) {
+        request?.cancel()
+        let meal = mealType
+        let time = cap ?? minutes
+        let spicy = maxSpicy
+        let skipped = excluded
+        guard let stream = backend.decide(mealType: meal, minutes: time, maxSpicy: spicy, excluded: skipped,
+                                          reason: reason?.rawValue) else {
+            loading = false
+            limited = false
+            show(store.decide(mealType: meal, minutesAvailable: time, maxSpicy: spicy, excluded: skipped))
+            return
+        }
+        result = nil
+        visibleCount = 0
+        limited = false
+        status = nil
+        loading = true
+        request = Task {
+            var collected: [Candidate] = []
+            var finished = false
+            let provisional = UUID()
+            do {
+                for try await event in stream {
+                    switch event {
+                    case .status(let text):
+                        status = text
+                    case .candidate(let candidate):
+                        // 后端已经校验过；本机按自己的画像再核一次，不合格的不显示。
+                        guard let recipe = store.library.recipe(candidate.recipeID),
+                              store.violations(for: recipe).isEmpty,
+                              !collected.contains(where: { $0.recipeID == candidate.recipeID }) else { continue }
+                        collected.append(candidate)
+                        withAnimation(.spring(duration: 0.35)) {
+                            result = RecommendationEntry(id: provisional, mealType: meal, candidates: collected, engine: "")
+                            visibleCount = collected.count
+                        }
+                    case .done(let done):
+                        let entry = RecommendationEntry(id: done.recommendationID, date: done.date, mealType: done.mealType,
+                                                        candidates: collected, engine: done.engine)
+                        store.adopt(recommendation: entry)
+                        limited = done.limited
+                        result = entry
+                        visibleCount = collected.count
+                        finished = true
+                    }
+                }
+            } catch {
+                finished = false
+            }
+            guard !Task.isCancelled else { return }
+            loading = false
+            status = nil
+            if !finished {
+                // 连不上或中途出错：改用本机的规则引擎，不让用户空等。
+                show(store.decide(mealType: meal, minutesAvailable: time, maxSpicy: spicy, excluded: skipped))
+            }
+        }
     }
 
     private func reroll(_ entry: RecommendationEntry, reason: RerollReason) {
@@ -174,20 +260,18 @@ struct DecideView: View {
             store.record(.skipped, recipeID: candidate.recipeID, recommendationID: entry.id, reason: reason.rawValue)
             excluded.insert(candidate.recipeID)
         }
+        var cap: Int?
         switch reason {
         case .tooMuchWork:
-            // 下一批只给更快的。不经过 onChange，避免把换一批的状态清掉。
-            let cap = min(minutes ?? 30, 20)
-            let next = store.decide(mealType: mealType, minutesAvailable: cap, maxSpicy: maxSpicy, excluded: excluded)
-            show(next)
-            return
+            // 下一批只给更快的。不改“有多少时间”的选项，避免 onChange 把换一批的状态清掉。
+            cap = min(minutes ?? 30, 20)
         case .tooSpicy:
             let hottest = entry.candidates.compactMap { store.library.recipe($0.recipeID)?.spicy }.max() ?? 1
             maxSpicy = max(0, hottest - 1)
         case .missingIngredients, .notInMood:
             break
         }
-        generate()
+        generate(cap: cap, reason: reason)
     }
 
     private func show(_ entry: RecommendationEntry) {

@@ -1,10 +1,17 @@
 import SwiftUI
+import AuthenticationServices
 import UniformTypeIdentifiers
 import NutritionCore
 
 /// “我”标签页：画像、账户与登录、健康数据授权、导出与删除。
 struct AccountView: View {
     @Environment(AppStore.self) private var store
+    @Environment(Backend.self) private var backend
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var showEmailSignIn = false
+    @State private var accountMessage: String?
+    @State private var deleting = false
 
     @State private var showConsent = false
     @State private var confirmRevoke = false
@@ -16,6 +23,8 @@ struct AccountView: View {
     var body: some View {
         @Bindable var store = store
         List {
+            accountSection
+
             Section("画像") {
                 NavigationLink {
                     GoalsSettingsView()
@@ -58,15 +67,6 @@ struct AccountView: View {
             healthSection
 
             Section {
-                LabeledContent("当前身份", value: "游客")
-                LabeledContent("登录与云同步", value: "后续版本提供")
-            } header: {
-                Text("账户")
-            } footer: {
-                Text("现在是游客模式，画像和记录只保存在这台设备上。接入后端后，这里会加入 Apple 登录和邮箱登录，登录后本机数据并入账户。")
-            }
-
-            Section {
                 if store.healthConsentGranted {
                     Button("撤回健康信息同意", role: .destructive) {
                         confirmRevoke = true
@@ -76,6 +76,12 @@ struct AccountView: View {
                         showConsent = true
                     }
                 }
+                if backend.canRecognizePhoto {
+                    Toggle("拍照后自动上传识别", isOn: Binding(
+                        get: { store.settings.photoRecognition == true },
+                        set: { store.settings.photoRecognition = $0 }
+                    ))
+                }
                 Button("导出我的数据") {
                     exportDocument = JSONExportDocument(data: store.exportData())
                     exporting = true
@@ -83,6 +89,7 @@ struct AccountView: View {
                 Button("删除全部数据", role: .destructive) {
                     confirmDelete = true
                 }
+                .disabled(deleting)
             } header: {
                 Text("隐私与数据")
             } footer: {
@@ -93,7 +100,7 @@ struct AccountView: View {
 
             Section("关于") {
                 LabeledContent("版本", value: "\(AppConfig.region.label) \(AppConfig.version)")
-                LabeledContent("推荐引擎", value: AppConfig.isLocalMode ? "本机规则引擎" : "后端 Agent")
+                LabeledContent("推荐引擎", value: engineText)
                 NavigationLink("说明与免责声明") {
                     AboutView()
                 }
@@ -108,10 +115,18 @@ struct AccountView: View {
                 store.setHealthConsent(false)
             }
         }
-        .confirmationDialog("这会删除本机上的画像、全部记录和照片，无法恢复。", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .confirmationDialog(deleteWarning, isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("删除全部数据", role: .destructive) {
-                store.deleteAllData()
+                Task { await deleteEverything() }
             }
+        }
+        .sheet(isPresented: $showEmailSignIn) {
+            EmailSignInSheet()
+        }
+        .alert("账户", isPresented: Binding(get: { accountMessage != nil }, set: { if !$0 { accountMessage = nil } })) {
+            Button("好") {}
+        } message: {
+            Text(accountMessage ?? "")
         }
         .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json, defaultFilename: "饮食助手数据导出") { _ in }
         .alert("Apple 健康", isPresented: Binding(get: { healthMessage != nil }, set: { if !$0 { healthMessage = nil } })) {
@@ -133,6 +148,130 @@ struct AccountView: View {
         let c = store.profile.constraints
         let count = c.allergens.count + c.dietRules.count + AvoidOption.all.filter { $0.isSelected(in: c) }.count
         return count == 0 ? "未设置" : "\(count) 项"
+    }
+
+    // MARK: 账户与云同步
+
+    /// 服务器开放、而且这个版本的 App 里做了的登录方式。
+    private var signInProviders: [String] {
+        let offered = backend.config?.authProviders ?? AppConfig.authProviders
+        return offered.filter { AppConfig.authProviders.contains($0) && ["apple", "email"].contains($0) }
+    }
+
+    @ViewBuilder
+    private var accountSection: some View {
+        Section {
+            if !backend.isEnabled {
+                LabeledContent("当前身份", value: "游客")
+                LabeledContent("云同步", value: "没有配置服务器")
+            } else {
+                LabeledContent("当前身份", value: backend.isSignedIn ? "已登录" : "游客")
+                LabeledContent("云同步", value: syncText)
+                    .accessibilityIdentifier("account.sync")
+                if case .failed(let message) = backend.syncStatus {
+                    Text(message).font(.footnote).foregroundStyle(.secondary)
+                }
+                if backend.isSignedIn {
+                    Button("退出登录") {
+                        Task { await backend.signOut() }
+                    }
+                } else if backend.account != nil {
+                    if signInProviders.contains("apple") {
+                        SignInWithAppleButton(.signIn) { request in
+                            request.requestedScopes = [.email]
+                        } onCompletion: { result in
+                            handleApple(result)
+                        }
+                        .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                        .frame(height: 44)
+                    }
+                    if signInProviders.contains("email") {
+                        Button("用邮箱验证码登录") {
+                            showEmailSignIn = true
+                        }
+                        .accessibilityIdentifier("account.emailSignIn")
+                    }
+                }
+                Button("立即同步") {
+                    Task { await backend.activate() }
+                }
+                .disabled(backend.syncStatus == .syncing)
+            }
+        } header: {
+            Text("账户")
+        } footer: {
+            Text(accountFooter)
+        }
+    }
+
+    private var syncText: String {
+        switch backend.syncStatus {
+        case .idle: return backend.account == nil ? "还没连上服务器" : "等待同步"
+        case .syncing: return "正在同步…"
+        case .synced(let date): return "已同步 \(Fmt.time(date))"
+        case .failed: return "没有同步成功"
+        }
+    }
+
+    private var accountFooter: String {
+        if !backend.isEnabled {
+            return "这个版本没有配置服务器：画像和记录只保存在这台设备上，推荐由本机的规则引擎给出。"
+        }
+        if backend.isSignedIn {
+            return "画像和记录会在你登录的设备之间同步。餐食照片只留在拍下它的那台设备上。"
+        }
+        return "现在是游客模式。为了让服务器上的模型给出推荐，画像和记录会上传到一个只跟这台设备绑定的匿名账户；身体信息和状态只有在你单独同意后才上传。登录后，本机数据并入你的账户，可以在别的设备上继续用。"
+    }
+
+    private var engineText: String {
+        guard backend.canDecide else { return "本机规则引擎" }
+        return backend.config?.demoModels == true ? "服务器（演示模型）" : "服务器上的模型"
+    }
+
+    private var deleteWarning: String {
+        backend.isEnabled
+            ? "这会删除本机和服务器上的画像、全部记录和照片，并注销账户，无法恢复。"
+            : "这会删除本机上的画像、全部记录和照片，无法恢复。"
+    }
+
+    private func handleApple(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .success(let authorization):
+            guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let data = credential.identityToken, let token = String(data: data, encoding: .utf8) else {
+                accountMessage = "没有拿到 Apple 的登录凭证。"
+                return
+            }
+            Task {
+                do {
+                    try await backend.signInWithApple(identityToken: token)
+                } catch let error as APIError {
+                    accountMessage = error.message
+                } catch {
+                    accountMessage = "登录没有成功，请稍后再试。"
+                }
+            }
+        case .failure(let error):
+            // 用户自己取消的不用提示。
+            if (error as? ASAuthorizationError)?.code == .canceled { return }
+            accountMessage = "Apple 登录没有完成。"
+        }
+    }
+
+    /// 先删云端，再删本机。云端没删成时本机数据也留着，免得两边不一致。
+    private func deleteEverything() async {
+        deleting = true
+        defer { deleting = false }
+        do {
+            try await backend.deleteAccount()
+        } catch let error as APIError {
+            accountMessage = "服务器上的数据没有删掉（\(error.message)）。本机数据先保留，请联网后再试。"
+            return
+        } catch {
+            accountMessage = "服务器上的数据没有删掉。本机数据先保留，请联网后再试。"
+            return
+        }
+        store.deleteAllData()
     }
 
     // MARK: Apple 健康
@@ -173,6 +312,101 @@ struct AccountView: View {
         store.settings.healthSyncEnabled = ok
         if !ok {
             healthMessage = "没有拿到 Apple 健康的授权。"
+        }
+    }
+}
+
+/// 邮箱验证码登录：填邮箱 → 收验证码 → 填验证码。
+struct EmailSignInSheet: View {
+    @Environment(Backend.self) private var backend
+    @Environment(\.dismiss) private var dismiss
+
+    @State private var email = ""
+    @State private var code = ""
+    @State private var codeSent = false
+    @State private var working = false
+    @State private var message: String?
+
+    private var trimmedEmail: String { email.trimmingCharacters(in: .whitespaces).lowercased() }
+    private var emailLooksValid: Bool {
+        let parts = trimmedEmail.split(separator: "@")
+        return parts.count == 2 && parts[1].contains(".") && !trimmedEmail.contains(" ")
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("邮箱", text: $email)
+                        .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .disabled(codeSent)
+                        .accessibilityIdentifier("email.address")
+                    if codeSent {
+                        TextField("6 位验证码", text: $code)
+                            .keyboardType(.numberPad)
+                            .textContentType(.oneTimeCode)
+                            .accessibilityIdentifier("email.code")
+                    }
+                } footer: {
+                    Text(codeSent ? "验证码已经发到 \(trimmedEmail)，请在邮件里查看。" : "我们会发一封带验证码的邮件，不需要设置密码。")
+                }
+
+                Section {
+                    if codeSent {
+                        Button("登录") {
+                            run { try await backend.verifyEmail(email: trimmedEmail, code: code.trimmingCharacters(in: .whitespaces)) }
+                        }
+                        .disabled(working || code.trimmingCharacters(in: .whitespaces).count < 4)
+                        .accessibilityIdentifier("email.verify")
+                        Button("换一个邮箱") {
+                            codeSent = false
+                            code = ""
+                            message = nil
+                        }
+                        .disabled(working)
+                    } else {
+                        Button("发送验证码") {
+                            run(dismissing: false) {
+                                try await backend.startEmailSignIn(email: trimmedEmail)
+                                codeSent = true
+                            }
+                        }
+                        .disabled(working || !emailLooksValid)
+                        .accessibilityIdentifier("email.send")
+                    }
+                } footer: {
+                    if let message {
+                        Text(message)
+                    }
+                }
+            }
+            .navigationTitle("邮箱登录")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func run(dismissing: Bool = true, _ work: @escaping () async throws -> Void) {
+        working = true
+        message = nil
+        Task {
+            defer { working = false }
+            do {
+                try await work()
+                if dismissing { dismiss() }
+            } catch let error as APIError {
+                message = error.message
+            } catch {
+                message = "没有成功，请稍后再试。"
+            }
         }
     }
 }
@@ -403,6 +637,8 @@ struct WaterSettingsView: View {
 }
 
 struct AboutView: View {
+    @Environment(Backend.self) private var backend
+
     var body: some View {
         List {
             Section("这是什么") {
@@ -410,7 +646,12 @@ struct AboutView: View {
             }
             Section("数字从哪里来") {
                 Text("热量和营养数值由食物成分表按用量计算，都是估算值，所以显示为区间。内置的成分表和食谱是起步用的示例数据。")
-                Text("现在的推荐由本机的规则引擎给出，没有调用任何模型，数据不离开这台设备。接入后端后，由模型生成的内容会标明“AI 生成”。")
+                if backend.isEnabled {
+                    Text("连上服务器时，推荐、做菜问答、拍照识别和每周回顾由服务器上的模型生成，并标明“AI 生成”。模型只负责挑选和措辞：忌口由代码逐项校验，营养数值来自成分表。")
+                    Text("为此，画像和记录会上传到服务器；身体信息和状态只有在你单独同意后才上传，照片只在识别时上传、识别完不保留。连不上服务器时，由本机的规则引擎给出推荐。")
+                } else {
+                    Text("现在的推荐由本机的规则引擎给出，没有调用任何模型，数据不离开这台设备。")
+                }
             }
             Section("不能替代什么") {
                 Text("这里的内容是一般性的饮食建议，不是医疗建议，不用于疾病的诊断或治疗。有慢性病、孕期或其他特殊情况，请先咨询医生或注册营养师。")

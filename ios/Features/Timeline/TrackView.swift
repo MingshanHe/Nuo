@@ -198,7 +198,7 @@ struct TrendView: View {
         let goals = store.profile.goals
         VStack(spacing: 16) {
             if days == 7 {
-                reviewCard
+                WeeklyReviewCard()
             }
             if !store.settings.hideCalories {
                 barCard(title: "热量", unit: "千卡", summaries: summaries, target: Double(goals.kcalTarget), tint: Theme.warm) { $0.intake.kcal }
@@ -207,21 +207,6 @@ struct TrendView: View {
             waterCard(summaries, target: goals.waterTargetML)
             weightCard
             topFoodsCard
-        }
-    }
-
-    private var reviewCard: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Label("每周回顾", systemImage: "text.quote").font(.headline)
-                    SourceTag(text: "规则生成")
-                    Spacer()
-                }
-                ForEach(Array(store.weeklyReview().enumerated()), id: \.offset) { _, sentence in
-                    Text(sentence).font(.subheadline)
-                }
-            }
         }
     }
 
@@ -351,6 +336,39 @@ struct TrendView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// 每周回顾。先显示本机规则算出的版本；后端可用时换成它写的版本（数字仍然由代码从记录里算）。
+struct WeeklyReviewCard: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Backend.self) private var backend
+    @State private var remote: WeeklyReview?
+
+    /// 这些变了就重新取：功能开关、是否隐藏热量、这一周有记录的天数。
+    private var refreshKey: String {
+        let loggedDays = store.summaries(days: 7).filter { $0.mealCount > 0 }.count
+        return "\(backend.canReviewWeekly)-\(store.settings.hideCalories)-\(loggedDays)"
+    }
+
+    var body: some View {
+        let sentences = remote?.sentences ?? store.weeklyReview()
+        Card {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Label("每周回顾", systemImage: "text.quote").font(.headline)
+                    SourceTag(text: remote?.aiGenerated == true ? backend.aiLabel : "规则生成")
+                        .accessibilityIdentifier("review.source")
+                    Spacer()
+                }
+                ForEach(Array(sentences.enumerated()), id: \.offset) { _, sentence in
+                    Text(sentence).font(.subheadline)
+                }
+            }
+        }
+        .task(id: refreshKey) {
+            remote = await backend.weeklyReview(hideCalories: store.settings.hideCalories)
         }
     }
 }

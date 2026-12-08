@@ -44,13 +44,18 @@ targetTemplates:
         AppRegion: $(APP_REGION)
         APIHost: $(API_HOST)
         AuthProviders: $(AUTH_PROVIDERS)
-        NSCameraUsageDescription: 拍下这一餐，用来记录饮食。照片只保存在这台设备上。
+        NSCameraUsageDescription: 拍下这一餐，用来记录饮食。照片保存在这台设备上；只有在你同意识别时，才会把缩小后的照片发给服务器，识别完不保留。
+        # 只放开本机网络的明文连接，供开发时连本机的后端；正式的后端必须是 HTTPS。
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         NSHealthShareUsageDescription: 读取体重和运动消耗，用来显示体重曲线和估算每日目标。
         NSHealthUpdateUsageDescription: 把你记录的饮食热量、营养素和饮水写入 Apple 健康。
     entitlements:
       path: Config/Generated/${target_name}.entitlements
       properties:
         com.apple.developer.healthkit: true
+        com.apple.developer.applesignin:
+          - Default
 
 targets:
   NutritionAgentGlobal:

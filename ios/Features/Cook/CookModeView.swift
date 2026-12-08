@@ -22,11 +22,14 @@ final class StepSpeaker {
 /// 全屏的做菜模式：一次一步，大字，每步带计时，可以朗读。
 struct CookModeView: View {
     @Environment(AppStore.self) private var store
+    @Environment(Backend.self) private var backend
     @Environment(\.dismiss) private var dismiss
 
     let recipe: Recipe
     let servings: Int
     var recommendationID: UUID? = nil
+
+    @State private var showQuestion = false
 
     @State private var index = 0
     @State private var timerEnd: Date?
@@ -79,6 +82,9 @@ struct CookModeView: View {
         .sheet(isPresented: $showIngredients) {
             ingredientsSheet
         }
+        .sheet(isPresented: $showQuestion) {
+            CookQuestionSheet(recipe: recipe, stepIndex: min(index, recipe.steps.count - 1), servings: servings)
+        }
         .sensoryFeedback(.success, trigger: timerFinished)
     }
 
@@ -115,6 +121,16 @@ struct CookModeView: View {
                 }
                 .accessibilityLabel("查看食材")
                 .padding(.leading, 12)
+                if backend.canAskCook {
+                    Button {
+                        showQuestion = true
+                    } label: {
+                        Image(systemName: "questionmark.bubble")
+                    }
+                    .accessibilityLabel("问一句")
+                    .accessibilityIdentifier("cook.ask")
+                    .padding(.leading, 12)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 14)
@@ -240,10 +256,12 @@ struct CookModeView: View {
                         Text(tip)
                     }
                 }
-                Section {
-                    Label("做菜过程中的追问（比如“能不能改用空气炸锅”）需要接入后端的模型，后续版本提供。", systemImage: "bubble.left.and.text.bubble.right")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                if !backend.canAskCook {
+                    Section {
+                        Label("做菜过程中的追问（比如“能不能改用空气炸锅”）要连上服务器才能用。", systemImage: "bubble.left.and.text.bubble.right")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .navigationTitle("食材与用量")
@@ -297,6 +315,131 @@ struct CookModeView: View {
             .padding(.horizontal, 20)
             .padding(.bottom, 12)
             .accessibilityIdentifier("cook.done")
+        }
+    }
+}
+
+/// 做菜途中问一句：能不能替换、火候怎么判断。回答来自后端的模型，只围绕这道菜，并且过了忌口校验。
+struct CookQuestionSheet: View {
+    @Environment(Backend.self) private var backend
+    @Environment(\.dismiss) private var dismiss
+
+    let recipe: Recipe
+    let stepIndex: Int
+    let servings: Int
+
+    @State private var question = ""
+    @State private var asked: String?
+    @State private var answer: CookAnswer?
+    @State private var failure: String?
+    @State private var loading = false
+    @FocusState private var focused: Bool
+
+    private static let quickQuestions = [
+        "可以用别的食材代替吗？",
+        "怎么判断熟了没有？",
+        "没有这个厨具怎么办？",
+        "火候该怎么掌握？",
+    ]
+
+    private var trimmed: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("\(recipe.name) · 第 \(stepIndex + 1) 步")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    HStack(alignment: .bottom, spacing: 10) {
+                        TextField("比如：能不能改用空气炸锅", text: $question, axis: .vertical)
+                            .lineLimit(1...4)
+                            .focused($focused)
+                            .padding(12)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .accessibilityIdentifier("cook.question")
+                        Button {
+                            ask(trimmed)
+                        } label: {
+                            Image(systemName: "arrow.up.circle.fill").font(.system(size: 34))
+                        }
+                        .disabled(trimmed.isEmpty || loading)
+                        .accessibilityLabel("发送")
+                        .accessibilityIdentifier("cook.send")
+                    }
+
+                    FlowLayout(spacing: 8) {
+                        ForEach(Self.quickQuestions, id: \.self) { quick in
+                            Chip(title: quick, selected: false) {
+                                ask(quick)
+                            }
+                        }
+                    }
+                    .disabled(loading)
+
+                    if loading {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("正在想…").foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                    }
+
+                    if let answer, let asked {
+                        Card {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text(asked).font(.subheadline).foregroundStyle(.secondary)
+                                Text(answer.answer)
+                                    .font(.title3)
+                                    .lineSpacing(4)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityIdentifier("cook.answer")
+                                SourceTag(text: answer.aiGenerated ? backend.aiLabel : "规则生成")
+                            }
+                        }
+                    }
+
+                    if let failure {
+                        Text(failure)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(16)
+            }
+            .background(Theme.screen)
+            .navigationTitle("问一句")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func ask(_ text: String) {
+        let text = String(text.prefix(300))
+        guard !text.isEmpty, !loading else { return }
+        focused = false
+        loading = true
+        failure = nil
+        Task {
+            defer { loading = false }
+            do {
+                let reply = try await backend.askCook(recipeID: recipe.id, stepIndex: stepIndex, servings: servings,
+                                                      question: text)
+                asked = text
+                answer = reply
+                question = ""
+            } catch let error as APIError {
+                failure = error.message
+            } catch {
+                failure = "这次没有问成，请稍后再试。"
+            }
         }
     }
 }

@@ -308,6 +308,19 @@ private let advisor = LocalAdvisor()
         #expect(sentences.contains { $0.contains("蛋白质") })
     }
 
+    @Test func weeklyReviewNeverSuggestsForbiddenFoods() {
+        let days: [DaySummary] = (0..<5).map { i in
+            DaySummary(day: Date().addingTimeInterval(Double(-i) * 86_400), intake: Nutrients(kcal: 1500, protein: 20), waterML: 1600, mealCount: 3)
+        }
+        let plain = WeeklyReviewer.review(days: days, goals: Goals()).joined()
+        #expect(plain.contains("可以在早餐加一个鸡蛋或一杯酸奶"))
+        let allergic = WeeklyReviewer.review(days: days, goals: Goals(), constraints: HardConstraints(allergens: [.egg, .dairy])).joined()
+        #expect(!allergic.contains("鸡蛋") && !allergic.contains("酸奶"))
+        #expect(allergic.contains("可以在早餐加一杯豆浆或一块豆腐"))
+        let vegan = WeeklyReviewer.review(days: days, goals: Goals(), constraints: HardConstraints(allergens: [.soy], dietRules: [.vegan])).joined()
+        #expect(vegan.contains("你能吃的高蛋白食物"))
+    }
+
     @Test func weeklyReviewHandlesNoData() {
         let sentences = WeeklyReviewer.review(days: [DaySummary(day: Date())], goals: Goals())
         #expect(sentences.count == 1)

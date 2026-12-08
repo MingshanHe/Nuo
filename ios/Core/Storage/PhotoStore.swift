@@ -42,6 +42,11 @@ enum PhotoStore {
         UIImage(contentsOfFile: directory.appendingPathComponent(name).path)
     }
 
+    /// 保存下来的文件内容：已经缩小并重新编码，可以直接上传识别。
+    static func data(_ name: String) -> Data? {
+        try? Data(contentsOf: directory.appendingPathComponent(name))
+    }
+
     static func delete(_ name: String) {
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
     }

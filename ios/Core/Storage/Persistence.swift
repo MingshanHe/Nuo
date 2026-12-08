@@ -17,6 +17,8 @@ struct AppSettings: Codable, Equatable {
     var bottleML = 500
     /// 游客模式下本机生成的匿名标识；登录时用来把本机数据并入账户。
     var guestID = UUID().uuidString
+    /// 拍照后要不要自动上传识别。还没问过用户时为空。
+    var photoRecognition: Bool?
 }
 
 /// 本机保存的全部数据，也用于导出。

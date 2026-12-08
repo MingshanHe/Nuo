@@ -3,7 +3,22 @@ import Foundation
 /// 每周回顾：不超过五句话，指出一到两个可以改的地方。
 /// 这里是规则生成的版本；接入后端后由模型改写，但数字仍来自这里。
 public enum WeeklyReviewer {
+    /// 蛋白质不够时建议加的东西，按顺序取用户可以吃的。与后端的列表一致。
+    static let proteinAdditions: [(foodID: String, label: String)] = [
+        ("egg", "一个鸡蛋"), ("yogurt", "一杯酸奶"), ("soy_milk", "一杯豆浆"), ("tofu_firm", "一块豆腐"),
+    ]
+
+    /// 建议里的食物也要过忌口：对鸡蛋过敏的人不能建议加鸡蛋。
+    static func proteinAddition(constraints: HardConstraints, db: FoodDatabase) -> String {
+        let options = proteinAdditions
+            .filter { ConstraintChecker.violations(foodIDs: [$0.foodID], constraints: constraints, db: db).isEmpty }
+            .map { $0.label }
+        guard !options.isEmpty else { return "可以每餐多加一份你能吃的高蛋白食物" }
+        return "可以在早餐加" + options.prefix(2).joined(separator: "或")
+    }
+
     public static func review(days: [DaySummary], goals: Goals, hideCalories: Bool = false,
+                              constraints: HardConstraints = HardConstraints(), db: FoodDatabase = .seed,
                               calendar: Calendar = .current) -> [String] {
         let logged = days.filter { $0.mealCount > 0 }
         guard !logged.isEmpty else {
@@ -26,7 +41,7 @@ public enum WeeklyReviewer {
         let proteinTarget = Double(goals.proteinTarget)
         let lowProteinDays = logged.filter { $0.intake.protein < proteinTarget * 0.8 }.count
         if lowProteinDays * 2 >= logged.count, lowProteinDays >= 2 {
-            suggestions.append("有 \(lowProteinDays) 天蛋白质不到目标的八成，可以在早餐加一个鸡蛋或一杯酸奶。")
+            suggestions.append("有 \(lowProteinDays) 天蛋白质不到目标的八成，\(proteinAddition(constraints: constraints, db: db))。")
         }
 
         let waterDays = days.filter { $0.waterML >= goals.waterTargetML }.count

@@ -4,12 +4,25 @@ import NutritionCore
 /// 可以修改的记录卡片：每样食物一行，份量可调，可以增删。热量是估算值，所以整个流程围绕“用户能改”。
 struct MealEditorView: View {
     @Environment(AppStore.self) private var store
+    @Environment(Backend.self) private var backend
     @Environment(\.dismiss) private var dismiss
 
     private let original: MealEntry
     @State private var draft: MealEntry
     @State private var showSearch = false
     @FocusState private var gramsFocused: Bool
+
+    // 拍照识别
+    @State private var recognizing = false
+    @State private var recognitionNote: String?
+    @State private var askUpload = false
+    @State private var checkedUpload = false
+    /// 识别出来、已经对上成分表的行（识别时的原样），用来判断用户之后改没改。
+    @State private var recognized: [MealItemEntry] = []
+    /// 识别出来但成分表里对不上的，等用户来选。
+    @State private var pending: [PhotoDraft.Item] = []
+    @State private var resolving: PhotoDraft.Item?
+    @State private var warnings: [String] = []
 
     init(meal: MealEntry) {
         original = meal
@@ -30,8 +43,62 @@ struct MealEditorView: View {
                             .frame(height: 180)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .listRowInsets(EdgeInsets())
+                        if recognizing {
+                            HStack(spacing: 10) {
+                                ProgressView()
+                                Text("正在识别照片里的食物…").foregroundStyle(.secondary)
+                            }
+                        } else if canRecognize {
+                            Button {
+                                recognize()
+                            } label: {
+                                Label(recognized.isEmpty && pending.isEmpty ? "上传并识别食物" : "重新识别", systemImage: "sparkles")
+                            }
+                            .accessibilityIdentifier("meal.recognize")
+                        }
+                        if let recognitionNote {
+                            Text(recognitionNote).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        ForEach(warnings, id: \.self) { warning in
+                            Label(warning, systemImage: "exclamationmark.triangle.fill")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.warm)
+                        }
                     } footer: {
-                        Text("照片只保存在本机。自动识别食物需要接入后端的视觉模型，后续版本提供；现在请在下面手动添加。")
+                        Text(photoFooter)
+                    }
+                }
+
+                if !pending.isEmpty {
+                    Section {
+                        ForEach(pending) { item in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("\(item.name) · 约 \(Fmt.int(item.grams)) 克")
+                                FlowLayout(spacing: 8) {
+                                    ForEach(item.alternatives, id: \.self) { option in
+                                        Button(option.name) {
+                                            resolve(item, foodID: option.foodID)
+                                        }
+                                        .buttonStyle(.bordered)
+                                    }
+                                    Button("搜索") {
+                                        resolving = item
+                                        showSearch = true
+                                    }
+                                    .buttonStyle(.bordered)
+                                    Button("不记这个") {
+                                        pending.removeAll { $0.id == item.id }
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .tint(.secondary)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    } header: {
+                        Text("需要你确认")
+                    } footer: {
+                        Text("这几样在成分表里没有对上。选一个相近的，或者不记。")
                     }
                 }
 
@@ -52,6 +119,7 @@ struct MealEditorView: View {
                         draft.items.remove(atOffsets: offsets)
                     }
                     Button {
+                        resolving = nil
                         showSearch = true
                     } label: {
                         Label("添加食物", systemImage: "plus.circle.fill")
@@ -108,10 +176,100 @@ struct MealEditorView: View {
             }
             .sheet(isPresented: $showSearch) {
                 FoodSearchView { food in
-                    draft.items.append(MealItemEntry(foodID: food.id, name: food.name, grams: food.defaultGrams))
+                    if let item = resolving {
+                        resolve(item, foodID: food.id)
+                    } else {
+                        draft.items.append(MealItemEntry(foodID: food.id, name: food.name, grams: food.defaultGrams))
+                    }
+                }
+            }
+            .confirmationDialog("上传这张照片来识别食物？", isPresented: $askUpload, titleVisibility: .visible) {
+                Button("上传并识别，以后也这样") {
+                    store.settings.photoRecognition = true
+                    recognize()
+                }
+                Button("以后都不自动识别") {
+                    store.settings.photoRecognition = false
+                }
+                Button("这次不用", role: .cancel) {}
+            } message: {
+                Text("缩小后的照片（不含位置信息）会发给服务器上的视觉模型，识别完不保留。识别结果是估算，保存前请核对。可以在“我”里随时更改。")
+            }
+            .task {
+                // 新拍的照片：按用户之前的选择自动识别；还没选过就先问。
+                guard !checkedUpload else { return }
+                checkedUpload = true
+                guard canRecognize, draft.items.isEmpty else { return }
+                switch store.settings.photoRecognition {
+                case true?: recognize()
+                case false?: break
+                case nil: askUpload = true
                 }
             }
         }
+    }
+
+    // MARK: 拍照识别
+
+    /// 只有刚拍的、还没保存的照片可以识别，而且后端的识别功能要可用。
+    private var canRecognize: Bool {
+        isNew && draft.photoFile != nil && backend.canRecognizePhoto
+    }
+
+    private var photoFooter: String {
+        if backend.canRecognizePhoto {
+            return "照片保存在本机。识别时会把缩小后的照片（不含位置信息）发给服务器，识别完不保留。"
+        }
+        return "照片只保存在本机。现在没有连上识别服务，请在下面手动添加食物。"
+    }
+
+    private func recognize() {
+        guard !recognizing, let photo = draft.photoFile, let jpeg = PhotoStore.data(photo) else { return }
+        recognizing = true
+        recognitionNote = nil
+        Task {
+            defer { recognizing = false }
+            do {
+                apply(try await backend.recognizePhoto(jpeg: jpeg))
+            } catch let error as APIError {
+                recognitionNote = "\(error.message) 可以在下面手动添加。"
+            } catch {
+                recognitionNote = "这次没能识别，可以在下面手动添加。"
+            }
+        }
+    }
+
+    /// 把识别结果填进卡片。上一次识别填的、用户没动过的行先去掉，避免重复。
+    private func apply(_ result: PhotoDraft) {
+        draft.items.removeAll { item in recognized.contains(item) }
+        recognized = []
+        pending = []
+        warnings = []
+        guard result.isFood, !result.items.isEmpty else {
+            recognitionNote = "没有认出食物。可以在下面手动添加。"
+            return
+        }
+        for item in result.items {
+            if let foodID = item.foodID, let food = store.db.food(foodID) {
+                let entry = MealItemEntry(foodID: food.id, name: food.name, grams: item.grams, method: item.method,
+                                          oilLevel: item.oilLevel, confidence: item.confidence)
+                draft.items.append(entry)
+                recognized.append(entry)
+                if let warning = item.warning { warnings.append("\(food.name)：\(warning)") }
+            } else {
+                pending.append(item)
+            }
+        }
+        recognitionNote = "\(backend.aiLabel)，份量是估算。保存前请核对每一行。"
+    }
+
+    /// 用户给一样没对上的食物选定了成分表里的条目。
+    private func resolve(_ item: PhotoDraft.Item, foodID: String) {
+        guard let food = store.db.food(foodID) else { return }
+        draft.items.append(MealItemEntry(foodID: food.id, name: food.name, grams: item.grams, method: item.method,
+                                         oilLevel: item.oilLevel, confidence: item.confidence, userEdited: true))
+        pending.removeAll { $0.id == item.id }
+        resolving = nil
     }
 
     @ViewBuilder
@@ -129,7 +287,7 @@ struct MealEditorView: View {
         var meal = draft
         meal.items.removeAll { $0.grams <= 0 }
         // 记下用户改过哪些行，之后用来校正份量估计。
-        let before = Dictionary(original.items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let before = Dictionary((original.items + recognized).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for index in meal.items.indices {
             if let old = before[meal.items[index].id], old != meal.items[index] {
                 meal.items[index].userEdited = true

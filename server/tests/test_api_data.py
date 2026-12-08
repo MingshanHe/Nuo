@@ -10,7 +10,7 @@ PROFILE = {
               "dislikedRecipeIDs": ["mapo_tofu_rice"]},
     "goals": {"goal": "loseFat", "kcalTarget": 1800, "proteinTarget": 90, "waterTargetML": 1700, "isCustom": True},
     "body": {"sex": "male", "age": 30, "heightCM": 175, "weightKG": 70, "activity": "light"},
-    "kitchen": {"skill": 1, "equipment": ["wok", "riceCooker"]},
+    "kitchen": {"skill": 3, "equipment": ["wok", "riceCooker"]},
     "onboardingDone": True,
 }
 EMPTY_BODY = {"sex": None, "age": None, "heightCM": None, "weightKG": None, "activity": "light"}
@@ -33,6 +33,7 @@ def test_profile_defaults_then_round_trip(client):
     assert saved["value"]["constraints"] == PROFILE["constraints"]
     assert saved["value"]["goals"] == PROFILE["goals"]
     assert saved["value"]["taste"] == PROFILE["taste"]
+    assert saved["value"]["kitchen"] == PROFILE["kitchen"]
     assert client.get("/profile", headers=headers).json() == saved
 
 

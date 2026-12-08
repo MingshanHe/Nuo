@@ -164,4 +164,70 @@ final class AppFlowUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["我"].waitForExistence(timeout: 10))
         snap("40-account")
     }
+
+    /// 连着真实的后端走一遍：同步、模型给出的推荐、做菜问答、每周回顾。
+    /// 后端地址由环境变量 NUO_BACKEND_URL 给出（GitHub Actions 里会先在本机起一个）；没有时跳过。
+    func testBackendDecideCookAskAndSync() throws {
+        guard let url = ProcessInfo.processInfo.environment["NUO_BACKEND_URL"], !url.isEmpty else {
+            throw XCTSkip("没有配置后端地址，跳过联调测试")
+        }
+        launch(["-demoData", "-apiBaseURL", url])
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "没有进入主界面")
+
+        // 先等第一次同步完成：演示数据已经推到后端，功能开关也取回来了。
+        app.tabBars.buttons["我"].tap()
+        let synced = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "已同步")).firstMatch
+        XCTAssertTrue(synced.waitForExistence(timeout: 60), "没有和后端同步成功")
+        snap("60-account-backend")
+
+        // 今天吃什么：由后端的模型挑选，逐个返回。
+        app.tabBars.buttons["今天"].tap()
+        let decide = element("today.decide")
+        XCTAssertTrue(decide.waitForExistence(timeout: 10))
+        decide.tap()
+        let generate = element("decide.generate")
+        XCTAssertTrue(generate.waitForExistence(timeout: 10))
+        generate.tap()
+        XCTAssertTrue(element("decide.candidate.0").waitForExistence(timeout: 60), "后端没有给出方案")
+        XCTAssertTrue(element("decide.reroll").waitForExistence(timeout: 60), "方案没有返回完")
+        let modelTag = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "演示模型生成")).firstMatch
+        XCTAssertTrue(modelTag.waitForExistence(timeout: 10), "方案应当来自后端的模型，而不是本机规则")
+        snap("61-decide-backend")
+
+        // 做菜途中问一句。
+        element("decide.candidate.0").tap()
+        let cook = element("recipe.cook")
+        XCTAssertTrue(cook.waitForExistence(timeout: 10))
+        cook.tap()
+        let ask = element("cook.ask")
+        XCTAssertTrue(ask.waitForExistence(timeout: 10), "做菜模式里没有“问一句”")
+        ask.tap()
+        let quick = app.buttons["怎么判断熟了没有？"]
+        XCTAssertTrue(quick.waitForExistence(timeout: 10))
+        quick.tap()
+        XCTAssertTrue(element("cook.answer").waitForExistence(timeout: 60), "没有得到回答")
+        snap("62-cook-question")
+        app.buttons["完成"].firstMatch.tap()
+        let closeCook = element("cook.close")
+        XCTAssertTrue(closeCook.waitForExistence(timeout: 10))
+        closeCook.tap()
+
+        XCTAssertTrue(cook.waitForExistence(timeout: 10))
+        let back = app.navigationBars.buttons["这顿吃什么"]
+        if back.waitForExistence(timeout: 5) {
+            back.tap()
+        } else {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        let close = app.buttons["关闭"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.tap()
+
+        // 每周回顾：由后端写。
+        app.tabBars.buttons["轨迹"].tap()
+        XCTAssertTrue(app.navigationBars["轨迹"].waitForExistence(timeout: 10))
+        app.segmentedControls.buttons["周"].tap()
+        XCTAssertTrue(modelTag.waitForExistence(timeout: 60), "每周回顾应当来自后端")
+        snap("63-weekly-backend")
+    }
 }

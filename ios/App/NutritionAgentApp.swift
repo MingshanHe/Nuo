@@ -3,6 +3,8 @@ import SwiftUI
 @main
 struct NutritionAgentApp: App {
     @State private var store: AppStore
+    @State private var backend: Backend
+    @Environment(\.scenePhase) private var scenePhase
 
     @MainActor
     init() {
@@ -20,13 +22,22 @@ struct NutritionAgentApp: App {
             store.seedDemoData()
         }
         _store = State(initialValue: store)
+        // 测试时令牌和同步进度只放在内存里，不碰钥匙串。
+        let ephemeral = arguments.contains("-uiTesting") || arguments.contains("-resetData")
+        _backend = State(initialValue: Backend(baseURL: AppConfig.apiBaseURL, store: store, ephemeral: ephemeral))
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
+                .environment(backend)
                 .tint(Theme.accent)
+                // 启动和每次回到前台时：确认身份、取功能开关、同步。
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    guard phase == .active else { return }
+                    Task { await backend.activate() }
+                }
         }
     }
 }

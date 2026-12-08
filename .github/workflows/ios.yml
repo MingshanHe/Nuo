@@ -6,10 +6,12 @@ on:
     branches: [main]
     paths:
       - "ios/**"
+      - "server/**"
       - ".github/workflows/ios.yml"
   pull_request:
     paths:
       - "ios/**"
+      - "server/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
 
@@ -75,10 +77,31 @@ jobs:
           sys.stderr.write(f"Using {best[2]} on {best[3]}\n")
           PY
 
+      # 联调测试用：在这台机器上起一个后端（SQLite + 内置的演示模型，不需要任何密钥）。
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Start backend
+        env:
+          NUO_JWT_SECRET: ci-only-secret-ci-only-secret-ci-only
+          NUO_ADMIN_TOKEN: ci-admin-token
+        run: |
+          python -m pip install -q -r server/requirements.txt
+          cd server
+          export NUO_DATABASE_URL="sqlite:///$RUNNER_TEMP/nuo-ci.db"
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > "$RUNNER_TEMP/server.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/config
+
       - name: Build and run UI tests (Global)
         env:
           # 以 TEST_RUNNER_ 开头的变量会传给测试进程，测试把截图写到这个目录。
           TEST_RUNNER_SCREENSHOT_DIR: ${{ runner.temp }}/screenshots
+          TEST_RUNNER_NUO_BACKEND_URL: http://127.0.0.1:8000
         run: |
           set -o pipefail
           mkdir -p "$SCREENSHOT_DIR"
@@ -90,6 +113,24 @@ jobs:
             -derivedDataPath "$DERIVED_DATA" \
             -resultBundlePath "$RESULT_BUNDLE" \
             | $FORMAT
+
+      # App 确实调用了后端：三项模型任务各至少一次，而且没有失败的调用。
+      - name: Backend saw the app
+        run: |
+          curl -fsS -H "X-Admin-Token: ci-admin-token" "http://127.0.0.1:8000/admin/usage?days=1" > "$RUNNER_TEMP/usage.json"
+          python - "$RUNNER_TEMP/usage.json" <<'PY'
+          import json, sys
+          usage = json.load(open(sys.argv[1]))
+          print(json.dumps(usage, ensure_ascii=False, indent=2))
+          tasks = {row["task"] for row in usage["rows"]}
+          missing = {"decide", "cook_qa", "weekly_review"} - tasks
+          assert not missing, f"后端没有收到这些任务的调用：{missing}"
+          assert usage["activeUsers"] >= 1
+          PY
+
+      - name: Backend log
+        if: always()
+        run: tail -n 200 "$RUNNER_TEMP/server.log" || true
 
       - name: Build (CN)
         run: |

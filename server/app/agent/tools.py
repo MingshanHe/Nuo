@@ -89,7 +89,7 @@ def profile_snapshot(ctx: ToolContext) -> dict:
             profile.goals.goal],
         "dailyKcalTarget": profile.goals.kcal_target,
         "dailyProteinTargetGrams": profile.goals.protein_target,
-        "cookingSkill": ["新手", "会做家常菜", "熟练"][min(profile.kitchen.skill, 2)],
+        "cookingSkill": ["新手", "会做家常菜", "熟练"][min(max(profile.kitchen.skill, 1), 3) - 1],
     }
 
 

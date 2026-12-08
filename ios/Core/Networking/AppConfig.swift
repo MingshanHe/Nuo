@@ -15,6 +15,12 @@ enum AppConfig {
 
     /// 后端地址。为空时 App 运行在本机模式：数据只存本机，推荐由本机规则引擎给出。
     static var apiBaseURL: URL? {
+        #if DEBUG
+        // 开发和界面测试时可以用启动参数指到本机的后端：-apiBaseURL http://127.0.0.1:8000
+        if let override = UserDefaults.standard.string(forKey: "apiBaseURL"), let url = URL(string: override) {
+            return url
+        }
+        #endif
         let host = string("APIHost")
         guard !host.isEmpty else { return nil }
         return URL(string: "https://\(host)")

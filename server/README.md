@@ -1,0 +1,138 @@
+# 后端服务
+
+Python 3.12 + FastAPI。负责四件事：登录和多设备同步、调用模型的四个任务（今天吃什么、做菜问答、拍照识别、每周回顾）、模型网关、后台的路由表和用量报表。
+
+模型只负责挑选和措辞。过敏和忌口由代码逐项复核，营养数值由食物成分表计算，都不取模型的输出。
+
+## 目录
+
+```
+app/
+  api/        接口：auth、data（画像、记录、同步）、agent（四个模型任务）、system（配置、后台）
+  agent/      四个任务的提示词、工具和输出校验；loop.py 是与提供方无关的工具调用循环
+  gateway/    模型网关：路由表、超时与降级、输出校验与重试、调用日志、每日限额；adapters/ 是各提供方的适配
+  rules/      规则引擎：忌口检查、营养计算、候选排序（与 iOS 端 NutritionCore 同一套逻辑）
+  providers/  第三方：Apple / Google 登录的令牌校验、发验证码邮件
+  db/         表结构与会话
+  data/       食物成分表和食谱，由 scripts/export_seed.py 从 iOS 端的种子数据导出
+tests/        接口、网关和规则的测试
+../evals/     决策评测：50 份画像 × 20 个场景，忌口违规数必须为 0
+../deploy/    Dockerfile、docker-compose、两个地区的环境变量样例
+```
+
+## 跑起来
+
+什么都不配置也能跑：SQLite 加内置的演示模型（`mock`），不需要任何密钥。演示模型按规则引擎的排序挑选，App 上会标成“演示模型生成”。
+
+```bash
+cd server && python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+```
+
+```bash
+cd server && .venv/bin/uvicorn app.main:app --reload
+```
+
+接口文档在 `http://127.0.0.1:8000/docs`。测试和评测：
+
+```bash
+cd server && .venv/bin/pytest -q
+```
+
+```bash
+PYTHONPATH=server server/.venv/bin/python evals/decide_eval.py
+```
+
+这些在 GitHub Actions（`.github/workflows/server.yml`）上每次推送都会跑，另外还会构建镜像并启动一次。
+
+让 iOS App 连本机的后端（Debug 构建）：在 Xcode 的 scheme 里加启动参数 `-apiBaseURL http://127.0.0.1:8000`。正式构建在 `ios/Config/*.xcconfig` 里填 `API_HOST`（只填主机名，App 用 HTTPS 访问）。
+
+## 配置
+
+环境变量都以 `NUO_` 开头，完整的样例见 `.env.example` 和 `../deploy/*.env.example`。
+
+| 变量 | 作用 |
+| --- | --- |
+| `NUO_REGION` | `global` 或 `cn`。国内版不注册海外的模型提供方，也不提供 Google 登录 |
+| `NUO_ENVIRONMENT` | `prod` 时必须设置 `NUO_JWT_SECRET` 和发信服务 |
+| `NUO_DATABASE_URL` | 默认 SQLite；正式环境用 `postgresql+psycopg://…`（另装 `requirements-postgres.txt`） |
+| `NUO_JWT_SECRET` | 签发访问令牌的密钥 |
+| `NUO_ADMIN_TOKEN` | 后台接口的令牌；不设置时后台接口不开放 |
+| `ANTHROPIC_API_KEY` | 设置后注册 Claude（仅国际版） |
+| `NUO_OPENAI_COMPAT_PROVIDERS` | 兼容 OpenAI 接口的平台：地址、密钥所在的环境变量、允许的地区 |
+| `NUO_ALLOW_MOCK_MODELS` | 是否注册内置的演示模型；正式环境设为 `false` |
+| `NUO_DAILY_LIMITS` | 各套餐每个账户每天的模型请求数 |
+| `NUO_APPLE_AUDIENCES` | Apple 登录的受众，即 App 的包名 |
+| `NUO_SMTP_*`、`NUO_EMAIL_FROM` | 发邮箱验证码的服务 |
+
+密钥只放在服务器的环境变量里，不进仓库，也不进 App。
+
+## 模型网关
+
+所有模型调用都从 `gateway.Gateway.complete` 走，业务代码里不出现模型名。
+
+- **路由表**（表 `model_routes`）：`(任务, 套餐) → 主模型、备用模型、参数、是否启用`，模型写成 `提供方:模型名`。改动立即生效，不用重启。
+- 主模型超时或出错时换备用模型；输出不符合约定的 JSON 结构时重试一次。
+- 每次调用记一行 `model_calls`：任务、模型、token 数、耗时、成本、是否成功。
+- 每个账户每天有请求上限。“今天吃什么”超限时改由规则给出，其余任务返回 429。
+- 固定的系统提示放在最前面，便于提供方缓存。
+
+数据库是空的时候，第一次启动会写入默认路由：
+
+| 有哪些提供方 | 默认路由 |
+| --- | --- |
+| 设置了 `ANTHROPIC_API_KEY` | 常规任务用 `claude-haiku-5-5`；付费用户的推荐和每周回顾用 `claude-opus-5-5`，推荐以 haiku 为备用。每周回顾默认只对付费用户启用 |
+| 只有演示模型 | 全部任务用 `mock:default` |
+| 只有兼容接口的平台 | 不写入，模型名由你在后台填 |
+
+查看和修改路由：
+
+```bash
+curl -H "X-Admin-Token: $NUO_ADMIN_TOKEN" http://127.0.0.1:8000/admin/model-routes
+```
+
+```bash
+curl -X PUT -H "X-Admin-Token: $NUO_ADMIN_TOKEN" -H 'Content-Type: application/json' http://127.0.0.1:8000/admin/model-routes -d '{"routes":[{"task":"decide","plan":"free","primary":"anthropic:claude-haiku-5-5","fallback":null,"params":{},"enabled":true}]}'
+```
+
+用量和成本：
+
+```bash
+curl -H "X-Admin-Token: $NUO_ADMIN_TOKEN" "http://127.0.0.1:8000/admin/usage?days=7"
+```
+
+## 接口一览
+
+| 接口 | 说明 |
+| --- | --- |
+| `POST /auth/guest`、`/auth/apple`、`/auth/google`、`/auth/email/start`、`/auth/email/verify`、`/auth/refresh`、`/auth/logout` | 登录。游客带着游客令牌登录时，云端的游客数据清除，本机数据由同步并入账户 |
+| `DELETE /account` | 删除账户和云端的全部数据 |
+| `GET/PUT /profile`、`POST/DELETE /meals`、`/water`、`POST /feedback`、`GET /timeline` | 画像和记录 |
+| `POST /sync` | 多设备同步：按修改时间后写的为准，带删除标记；健康信息只有在单独同意后才保存 |
+| `POST /decide` | 今天吃什么。默认按事件流（SSE）逐个返回方案；`Accept: application/json` 时一次返回 |
+| `POST /cook/ask` | 做菜途中的提问 |
+| `POST /meals/photo` | 拍照识别，返回待确认的卡片。照片不保存 |
+| `GET /insights/weekly` | 每周回顾 |
+| `GET /config` | App 启动时取的功能开关和限额 |
+| `GET/PUT /admin/model-routes`、`GET /admin/usage` | 后台 |
+
+## 部署
+
+```bash
+cp deploy/global.env.example deploy/.env
+```
+
+填好 `deploy/.env` 后：
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+```
+
+对外提供服务时前面要放一层 HTTPS 反向代理。国内版用 `deploy/cn.env.example`，部署在境内。
+
+## 还没做
+
+- 数据库迁移工具（现在是启动时建表，表结构变更要手动处理）。
+- 食谱的向量检索：食谱库还小，现在由规则引擎先筛出候选再交给模型。
+- 每周回顾的离线批量生成：现在是用户打开时生成。
+- 删除账户时向 Apple 撤销登录授权。
+- 餐厅推荐、订阅与支付。
