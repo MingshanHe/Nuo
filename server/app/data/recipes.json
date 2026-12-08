@@ -1,0 +1,1683 @@
+[
+ {
+  "id": "tomato_egg_rice",
+  "name": "番茄炒蛋盖饭",
+  "emoji": "🍅",
+  "summary": "酸甜下饭，十五分钟上桌",
+  "cuisine": "home",
+  "spicy": 0,
+  "richness": 1,
+  "minutes": 15,
+  "difficulty": 1,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "appetizing"
+  ],
+  "ingredients": [
+   {
+    "food_id": "egg",
+    "grams": 110,
+    "note": "2 个"
+   },
+   {
+    "food_id": "tomato",
+    "grams": 200,
+    "note": "2 个中等大小"
+   },
+   {
+    "food_id": "oil",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "sugar",
+    "grams": 3,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 200,
+    "note": "一碗"
+   }
+  ],
+  "seasonings": "盐、葱花",
+  "steps": [
+   {
+    "text": "番茄切块，鸡蛋加一小撮盐打散。",
+    "timer_seconds": null
+   },
+   {
+    "text": "热锅下一半的油，倒入蛋液，凝固成大块后盛出。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "下剩下的油，放番茄和糖，中火炒到出汁变软。",
+    "timer_seconds": 180
+   },
+   {
+    "text": "倒回鸡蛋翻匀，加盐调味，撒葱花。",
+    "timer_seconds": 30
+   },
+   {
+    "text": "盛在米饭上。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "番茄多炒一会儿，出汁了才下饭。"
+ },
+ {
+  "id": "chicken_broccoli_rice",
+  "name": "鸡胸肉西兰花饭",
+  "emoji": "🥦",
+  "summary": "高蛋白、少油，备餐也合适",
+  "cuisine": "western",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 20,
+  "difficulty": 1,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "light"
+  ],
+  "ingredients": [
+   {
+    "food_id": "chicken_breast",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "broccoli",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "olive_oil",
+    "grams": 8,
+    "note": null
+   },
+   {
+    "food_id": "soy_sauce",
+    "grams": 8,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、黑胡椒、蒜",
+  "steps": [
+   {
+    "text": "鸡胸肉切成一口大小，用酱油、盐和黑胡椒抓匀。",
+    "timer_seconds": 300
+   },
+   {
+    "text": "西兰花掰小朵，沸水里焯一下捞出。",
+    "timer_seconds": 90
+   },
+   {
+    "text": "平底锅烧热下油，鸡肉平铺，煎到两面金黄。",
+    "timer_seconds": 240
+   },
+   {
+    "text": "加蒜末和西兰花翻炒半分钟，尝一下咸淡。",
+    "timer_seconds": 30
+   },
+   {
+    "text": "配米饭装盘。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "鸡胸肉别煎太久，中间刚变白就关火，余温会让它熟透。"
+ },
+ {
+  "id": "mapo_tofu_rice",
+  "name": "麻婆豆腐饭",
+  "emoji": "🌶️",
+  "summary": "麻辣鲜香，非常下饭",
+  "cuisine": "sichuan",
+  "spicy": 3,
+  "richness": 2,
+  "minutes": 20,
+  "difficulty": 2,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [],
+  "ingredients": [
+   {
+    "food_id": "tofu_firm",
+    "grams": 250,
+    "note": null
+   },
+   {
+    "food_id": "pork_mince",
+    "grams": 50,
+    "note": null
+   },
+   {
+    "food_id": "doubanjiang",
+    "grams": 15,
+    "note": "一大勺"
+   },
+   {
+    "food_id": "oil",
+    "grams": 12,
+    "note": null
+   },
+   {
+    "food_id": "starch",
+    "grams": 3,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 200,
+    "note": null
+   }
+  ],
+  "seasonings": "花椒粉、蒜、葱花、盐",
+  "steps": [
+   {
+    "text": "豆腐切小块，放进加了盐的沸水里煮一下，捞出沥干。",
+    "timer_seconds": 120
+   },
+   {
+    "text": "热锅下油，把肉末炒到变色出油。",
+    "timer_seconds": 120
+   },
+   {
+    "text": "加豆瓣酱和蒜末，小火炒出红油。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "加小半碗水和豆腐，轻轻推匀，中火煮入味。",
+    "timer_seconds": 240
+   },
+   {
+    "text": "淀粉加水调开，淋入勾芡，撒花椒粉和葱花。",
+    "timer_seconds": 30
+   },
+   {
+    "text": "盛在米饭上。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "豆腐先在盐水里煮过，不容易碎，也没有豆腥味。"
+ },
+ {
+  "id": "steamed_sea_bass",
+  "name": "清蒸鲈鱼配米饭",
+  "emoji": "🐟",
+  "summary": "清淡鲜嫩，几乎不用技巧",
+  "cuisine": "cantonese",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 20,
+  "difficulty": 1,
+  "equipment": [
+   "steamer"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "gentle",
+   "light"
+  ],
+  "ingredients": [
+   {
+    "food_id": "sea_bass",
+    "grams": 250,
+    "note": "净肉约半条"
+   },
+   {
+    "food_id": "soy_sauce",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 8,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "姜丝、葱丝",
+  "steps": [
+   {
+    "text": "鱼身两面各划两刀，盘底和鱼身上铺姜丝。",
+    "timer_seconds": null
+   },
+   {
+    "text": "水烧开后放入蒸锅，大火蒸。",
+    "timer_seconds": 480
+   },
+   {
+    "text": "倒掉盘里的汤水，换上新的葱丝，淋酱油。",
+    "timer_seconds": null
+   },
+   {
+    "text": "把油烧到冒烟，浇在葱丝上。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "配米饭吃。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "水开后再放鱼，时间才准；蒸出来的汤水有腥味，要倒掉。"
+ },
+ {
+  "id": "pepper_pork_rice",
+  "name": "青椒肉丝盖饭",
+  "emoji": "🫑",
+  "summary": "家常快手，荤素都有",
+  "cuisine": "home",
+  "spicy": 1,
+  "richness": 1,
+  "minutes": 20,
+  "difficulty": 2,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [],
+  "ingredients": [
+   {
+    "food_id": "pork_loin",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "green_pepper",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 12,
+    "note": null
+   },
+   {
+    "food_id": "soy_sauce",
+    "grams": 8,
+    "note": null
+   },
+   {
+    "food_id": "starch",
+    "grams": 3,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 200,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、蒜、姜",
+  "steps": [
+   {
+    "text": "里脊切丝，用酱油和淀粉抓匀。",
+    "timer_seconds": 300
+   },
+   {
+    "text": "青椒去籽切丝。",
+    "timer_seconds": null
+   },
+   {
+    "text": "热锅下油，肉丝滑散炒到变色，盛出。",
+    "timer_seconds": 90
+   },
+   {
+    "text": "用锅里的底油炒青椒，加一点盐，炒到断生。",
+    "timer_seconds": 90
+   },
+   {
+    "text": "倒回肉丝翻匀，盛在米饭上。",
+    "timer_seconds": 30
+   }
+  ],
+  "tip": "肉丝顺着纹路切，炒的时候不容易碎。"
+ },
+ {
+  "id": "tomato_beef_brisket",
+  "name": "番茄炖牛腩",
+  "emoji": "🍲",
+  "summary": "软烂浓郁，值得等的一锅",
+  "cuisine": "home",
+  "spicy": 0,
+  "richness": 2,
+  "minutes": 100,
+  "difficulty": 2,
+  "equipment": [
+   "pot"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "soup",
+   "treat"
+  ],
+  "ingredients": [
+   {
+    "food_id": "beef_brisket",
+    "grams": 200,
+    "note": null
+   },
+   {
+    "food_id": "tomato",
+    "grams": 300,
+    "note": "3 个"
+   },
+   {
+    "food_id": "potato",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "onion",
+    "grams": 50,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 8,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、姜片、八角",
+  "steps": [
+   {
+    "text": "牛腩切块，冷水下锅，煮开后撇去浮沫，捞出洗净。",
+    "timer_seconds": 300
+   },
+   {
+    "text": "番茄切块，洋葱切丝，土豆切滚刀块。",
+    "timer_seconds": null
+   },
+   {
+    "text": "锅里下油，炒香洋葱，放一半番茄炒出汁。",
+    "timer_seconds": 180
+   },
+   {
+    "text": "放牛腩、姜片和八角，加热水没过，小火炖。",
+    "timer_seconds": 3600
+   },
+   {
+    "text": "加土豆和剩下的番茄，再炖到土豆软。",
+    "timer_seconds": 900
+   },
+   {
+    "text": "加盐调味，配米饭。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "番茄分两次放：先放的煮出汤底，后放的保留口感。"
+ },
+ {
+  "id": "shrimp_broccoli",
+  "name": "蒜蓉西兰花炒虾仁",
+  "emoji": "🦐",
+  "summary": "清爽高蛋白，十五分钟",
+  "cuisine": "cantonese",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 15,
+  "difficulty": 1,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "light"
+  ],
+  "ingredients": [
+   {
+    "food_id": "shrimp",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "broccoli",
+    "grams": 200,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "蒜、盐、白胡椒",
+  "steps": [
+   {
+    "text": "虾仁用盐和白胡椒抓匀。西兰花掰小朵，沸水焯一下。",
+    "timer_seconds": 90
+   },
+   {
+    "text": "热锅下油，爆香蒜末，下虾仁炒到卷曲变红。",
+    "timer_seconds": 90
+   },
+   {
+    "text": "加西兰花翻炒，加盐调味。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "配米饭装盘。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "虾仁变色就够了，炒久了会老。"
+ },
+ {
+  "id": "millet_pumpkin_congee",
+  "name": "小米南瓜粥配水煮蛋",
+  "emoji": "🎃",
+  "summary": "温和好消化，肠胃不舒服时的选择",
+  "cuisine": "home",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 30,
+  "difficulty": 1,
+  "equipment": [
+   "pot"
+  ],
+  "meal_types": [
+   "breakfast",
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "gentle",
+   "light",
+   "soup"
+  ],
+  "ingredients": [
+   {
+    "food_id": "millet_congee",
+    "grams": 400,
+    "note": "约 50 克干小米煮成"
+   },
+   {
+    "food_id": "pumpkin",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "egg",
+    "grams": 55,
+    "note": "1 个"
+   }
+  ],
+  "seasonings": "不用调味",
+  "steps": [
+   {
+    "text": "小米淘洗一遍，南瓜去皮切小块。",
+    "timer_seconds": null
+   },
+   {
+    "text": "水烧开，放小米和南瓜，转小火，偶尔搅一下。",
+    "timer_seconds": 1500
+   },
+   {
+    "text": "另起一锅，鸡蛋冷水下锅，水开后煮熟。",
+    "timer_seconds": 480
+   },
+   {
+    "text": "粥煮到浓稠，配水煮蛋。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "水开后再下小米，不容易糊底。"
+ },
+ {
+  "id": "chicken_mushroom_congee",
+  "name": "香菇鸡肉粥",
+  "emoji": "🥣",
+  "summary": "热乎乎的一碗，感冒时也吃得下",
+  "cuisine": "cantonese",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 35,
+  "difficulty": 1,
+  "equipment": [
+   "pot"
+  ],
+  "meal_types": [
+   "breakfast",
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "gentle",
+   "light",
+   "soup"
+  ],
+  "ingredients": [
+   {
+    "food_id": "congee",
+    "grams": 400,
+    "note": "约 50 克大米煮成"
+   },
+   {
+    "food_id": "chicken_breast",
+    "grams": 80,
+    "note": null
+   },
+   {
+    "food_id": "shiitake",
+    "grams": 40,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、姜丝、白胡椒、葱花",
+  "steps": [
+   {
+    "text": "大米加水煮开，转小火熬成粥。",
+    "timer_seconds": 1500
+   },
+   {
+    "text": "鸡胸肉切丝，用盐和白胡椒抓匀；香菇切片。",
+    "timer_seconds": null
+   },
+   {
+    "text": "粥里放香菇和姜丝煮一会儿。",
+    "timer_seconds": 180
+   },
+   {
+    "text": "下鸡丝搅散，变白后再煮一分钟，加盐，撒葱花。",
+    "timer_seconds": 120
+   }
+  ],
+  "tip": "有剩饭的话用剩饭煮，十分钟就能成粥。"
+ },
+ {
+  "id": "tomato_egg_noodles",
+  "name": "番茄鸡蛋面",
+  "emoji": "🍜",
+  "summary": "一锅出，连汤带面",
+  "cuisine": "home",
+  "spicy": 0,
+  "richness": 1,
+  "minutes": 15,
+  "difficulty": 1,
+  "equipment": [
+   "pot"
+  ],
+  "meal_types": [
+   "breakfast",
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "appetizing",
+   "gentle",
+   "soup"
+  ],
+  "ingredients": [
+   {
+    "food_id": "noodles_dry",
+    "grams": 80,
+    "note": null
+   },
+   {
+    "food_id": "egg",
+    "grams": 55,
+    "note": "1 个"
+   },
+   {
+    "food_id": "tomato",
+    "grams": 200,
+    "note": null
+   },
+   {
+    "food_id": "choy_sum",
+    "grams": 80,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 6,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、葱花",
+  "steps": [
+   {
+    "text": "番茄切块。锅里下油，把番茄炒到出汁。",
+    "timer_seconds": 150
+   },
+   {
+    "text": "加两碗水煮开，下面条。",
+    "timer_seconds": 240
+   },
+   {
+    "text": "放青菜，淋入打散的鸡蛋，轻轻推开。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "加盐调味，撒葱花。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "蛋液淋下去先别搅，等几秒再推，蛋花才成片。"
+ },
+ {
+  "id": "salmon_quinoa_bowl",
+  "name": "香煎三文鱼藜麦碗",
+  "emoji": "🍣",
+  "summary": "优质脂肪和蛋白质，一个碗搞定",
+  "cuisine": "western",
+  "spicy": 0,
+  "richness": 1,
+  "minutes": 20,
+  "difficulty": 2,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "treat"
+  ],
+  "ingredients": [
+   {
+    "food_id": "salmon",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "quinoa",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "broccoli",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "olive_oil",
+    "grams": 6,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、黑胡椒、柠檬",
+  "steps": [
+   {
+    "text": "三文鱼擦干，两面撒盐和黑胡椒。",
+    "timer_seconds": null
+   },
+   {
+    "text": "西兰花掰小朵，焯水。",
+    "timer_seconds": 90
+   },
+   {
+    "text": "平底锅烧热下油，鱼皮朝下煎。",
+    "timer_seconds": 180
+   },
+   {
+    "text": "翻面再煎，到侧面只剩中间一线粉色。",
+    "timer_seconds": 120
+   },
+   {
+    "text": "藜麦铺底，放上鱼和西兰花，挤一点柠檬汁。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "下锅前把鱼擦干，鱼皮才煎得脆。"
+ },
+ {
+  "id": "avocado_egg_sandwich",
+  "name": "牛油果鸡蛋三明治",
+  "emoji": "🥪",
+  "summary": "十分钟的早餐",
+  "cuisine": "western",
+  "spicy": 0,
+  "richness": 1,
+  "minutes": 10,
+  "difficulty": 1,
+  "equipment": [
+   "pot"
+  ],
+  "meal_types": [
+   "breakfast",
+   "snack"
+  ],
+  "tags": [
+   "light"
+  ],
+  "ingredients": [
+   {
+    "food_id": "wholewheat_bread",
+    "grams": 70,
+    "note": "2 片"
+   },
+   {
+    "food_id": "egg",
+    "grams": 55,
+    "note": "1 个"
+   },
+   {
+    "food_id": "avocado",
+    "grams": 60,
+    "note": "半个"
+   },
+   {
+    "food_id": "tomato",
+    "grams": 50,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、黑胡椒",
+  "steps": [
+   {
+    "text": "鸡蛋冷水下锅，水开后煮熟，过凉水剥壳。",
+    "timer_seconds": 480
+   },
+   {
+    "text": "牛油果压成泥，加盐和黑胡椒。",
+    "timer_seconds": null
+   },
+   {
+    "text": "面包抹上牛油果泥，放切片的鸡蛋和番茄，合上。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "牛油果按下去微微发软就是熟了。"
+ },
+ {
+  "id": "oat_yogurt_bowl",
+  "name": "燕麦酸奶水果碗",
+  "emoji": "🥣",
+  "summary": "不用开火，五分钟",
+  "cuisine": "western",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 5,
+  "difficulty": 1,
+  "equipment": [],
+  "meal_types": [
+   "breakfast",
+   "snack"
+  ],
+  "tags": [
+   "light",
+   "noCook"
+  ],
+  "ingredients": [
+   {
+    "food_id": "oats",
+    "grams": 40,
+    "note": null
+   },
+   {
+    "food_id": "yogurt",
+    "grams": 200,
+    "note": null
+   },
+   {
+    "food_id": "banana",
+    "grams": 80,
+    "note": null
+   },
+   {
+    "food_id": "blueberry",
+    "grams": 50,
+    "note": null
+   },
+   {
+    "food_id": "walnut",
+    "grams": 10,
+    "note": null
+   }
+  ],
+  "seasonings": "不用调味",
+  "steps": [
+   {
+    "text": "燕麦片倒进碗里，加酸奶拌匀，放几分钟泡软。",
+    "timer_seconds": 180
+   },
+   {
+    "text": "香蕉切片，和蓝莓、核桃一起铺在上面。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "前一晚拌好放冰箱，早上直接吃。"
+ },
+ {
+  "id": "winter_melon_tofu_soup",
+  "name": "冬瓜豆腐汤配米饭",
+  "emoji": "🍵",
+  "summary": "清淡的一汤一饭",
+  "cuisine": "cantonese",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 20,
+  "difficulty": 1,
+  "equipment": [
+   "pot"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "gentle",
+   "light",
+   "soup"
+  ],
+  "ingredients": [
+   {
+    "food_id": "winter_melon",
+    "grams": 250,
+    "note": null
+   },
+   {
+    "food_id": "tofu_soft",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "shiitake",
+    "grams": 30,
+    "note": null
+   },
+   {
+    "food_id": "sesame_oil",
+    "grams": 3,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、姜片、白胡椒、葱花",
+  "steps": [
+   {
+    "text": "冬瓜去皮切片，豆腐切块，香菇切片。",
+    "timer_seconds": null
+   },
+   {
+    "text": "水里放姜片和香菇煮开，下冬瓜。",
+    "timer_seconds": 300
+   },
+   {
+    "text": "放豆腐，煮到冬瓜透明。",
+    "timer_seconds": 180
+   },
+   {
+    "text": "加盐和白胡椒，淋香油，撒葱花，配米饭。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "冬瓜切薄一点，熟得快。"
+ },
+ {
+  "id": "tofu_greens_stirfry",
+  "name": "香菇青菜烧豆腐",
+  "emoji": "🥬",
+  "summary": "纯素也能吃够蛋白质",
+  "cuisine": "home",
+  "spicy": 0,
+  "richness": 1,
+  "minutes": 20,
+  "difficulty": 1,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "light"
+  ],
+  "ingredients": [
+   {
+    "food_id": "tofu_firm",
+    "grams": 200,
+    "note": null
+   },
+   {
+    "food_id": "choy_sum",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "shiitake",
+    "grams": 50,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "soy_sauce",
+    "grams": 8,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、蒜",
+  "steps": [
+   {
+    "text": "豆腐切厚片，香菇切片，青菜洗净。",
+    "timer_seconds": null
+   },
+   {
+    "text": "热锅下油，豆腐煎到两面金黄。",
+    "timer_seconds": 240
+   },
+   {
+    "text": "放蒜和香菇炒香，加酱油和小半碗水，煮两分钟。",
+    "timer_seconds": 120
+   },
+   {
+    "text": "放青菜炒到变软，加盐调味，配米饭。",
+    "timer_seconds": 60
+   }
+  ],
+  "tip": "豆腐下锅后先别动，定型了再翻面。"
+ },
+ {
+  "id": "chicken_curry_rice",
+  "name": "咖喱鸡肉饭",
+  "emoji": "🍛",
+  "summary": "一锅炖，浓郁暖胃",
+  "cuisine": "japanese",
+  "spicy": 1,
+  "richness": 2,
+  "minutes": 35,
+  "difficulty": 1,
+  "equipment": [
+   "pot"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "treat"
+  ],
+  "ingredients": [
+   {
+    "food_id": "chicken_thigh",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "potato",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "carrot",
+    "grams": 60,
+    "note": null
+   },
+   {
+    "food_id": "onion",
+    "grams": 60,
+    "note": null
+   },
+   {
+    "food_id": "curry_roux",
+    "grams": 25,
+    "note": "1 小块"
+   },
+   {
+    "food_id": "oil",
+    "grams": 5,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 200,
+    "note": null
+   }
+  ],
+  "seasonings": "不用另外调味",
+  "steps": [
+   {
+    "text": "鸡腿肉、土豆、胡萝卜切块，洋葱切丝。",
+    "timer_seconds": null
+   },
+   {
+    "text": "锅里下油，洋葱炒软，放鸡肉炒到变色。",
+    "timer_seconds": 180
+   },
+   {
+    "text": "加土豆、胡萝卜和水，水刚没过食材，煮开后转小火。",
+    "timer_seconds": 900
+   },
+   {
+    "text": "关火，放咖喱块搅到融化，再开小火煮到浓稠。",
+    "timer_seconds": 300
+   },
+   {
+    "text": "浇在米饭上。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "咖喱块要关火再放，不然容易结块糊底。"
+ },
+ {
+  "id": "tomato_pasta",
+  "name": "番茄蘑菇意面",
+  "emoji": "🍝",
+  "summary": "素的，但很有满足感",
+  "cuisine": "western",
+  "spicy": 0,
+  "richness": 1,
+  "minutes": 20,
+  "difficulty": 1,
+  "equipment": [
+   "pot",
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "appetizing"
+  ],
+  "ingredients": [
+   {
+    "food_id": "pasta_dry",
+    "grams": 90,
+    "note": null
+   },
+   {
+    "food_id": "tomato",
+    "grams": 250,
+    "note": null
+   },
+   {
+    "food_id": "button_mushroom",
+    "grams": 60,
+    "note": null
+   },
+   {
+    "food_id": "onion",
+    "grams": 40,
+    "note": null
+   },
+   {
+    "food_id": "olive_oil",
+    "grams": 10,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、蒜、黑胡椒",
+  "steps": [
+   {
+    "text": "水烧开加盐，下意面，按包装时间煮。",
+    "timer_seconds": 540
+   },
+   {
+    "text": "番茄切丁，口蘑切片，洋葱切碎。",
+    "timer_seconds": null
+   },
+   {
+    "text": "平底锅下油，炒香洋葱和蒜，放口蘑炒软。",
+    "timer_seconds": 120
+   },
+   {
+    "text": "放番茄，加一勺煮面水，煮成酱。",
+    "timer_seconds": 300
+   },
+   {
+    "text": "意面捞进酱里拌匀，加盐和黑胡椒。",
+    "timer_seconds": 60
+   }
+  ],
+  "tip": "煮面水带淀粉，加一勺进酱里，更容易挂在面上。"
+ },
+ {
+  "id": "black_pepper_beef_rice",
+  "name": "黑椒牛柳饭",
+  "emoji": "🥩",
+  "summary": "高蛋白，脂肪不高",
+  "cuisine": "western",
+  "spicy": 1,
+  "richness": 1,
+  "minutes": 20,
+  "difficulty": 2,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [],
+  "ingredients": [
+   {
+    "food_id": "beef_lean",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "onion",
+    "grams": 80,
+    "note": null
+   },
+   {
+    "food_id": "green_pepper",
+    "grams": 60,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "black_pepper_sauce",
+    "grams": 20,
+    "note": null
+   },
+   {
+    "food_id": "starch",
+    "grams": 3,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、现磨黑胡椒",
+  "steps": [
+   {
+    "text": "牛里脊逆着纹路切条，用淀粉、一点油和黑胡椒抓匀。",
+    "timer_seconds": 300
+   },
+   {
+    "text": "洋葱和青椒切条。",
+    "timer_seconds": null
+   },
+   {
+    "text": "锅烧到很热再下油，牛肉滑炒到变色，盛出。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "炒洋葱和青椒到断生。",
+    "timer_seconds": 90
+   },
+   {
+    "text": "倒回牛肉，加黑椒汁翻匀，配米饭。",
+    "timer_seconds": 30
+   }
+  ],
+  "tip": "牛肉逆纹切、大火快炒，才嫩。"
+ },
+ {
+  "id": "hot_sour_potato",
+  "name": "酸辣土豆丝配米饭",
+  "emoji": "🥔",
+  "summary": "酸辣开胃，没胃口时也能吃",
+  "cuisine": "sichuan",
+  "spicy": 2,
+  "richness": 1,
+  "minutes": 15,
+  "difficulty": 2,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "appetizing"
+  ],
+  "ingredients": [
+   {
+    "food_id": "potato",
+    "grams": 250,
+    "note": null
+   },
+   {
+    "food_id": "green_pepper",
+    "grams": 30,
+    "note": null
+   },
+   {
+    "food_id": "chili",
+    "grams": 3,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "vinegar",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、花椒、蒜",
+  "steps": [
+   {
+    "text": "土豆切细丝，泡在水里洗掉淀粉，沥干。",
+    "timer_seconds": 120
+   },
+   {
+    "text": "热锅下油，小火炸香花椒和辣椒。",
+    "timer_seconds": 30
+   },
+   {
+    "text": "转大火，下土豆丝和青椒丝快炒。",
+    "timer_seconds": 120
+   },
+   {
+    "text": "沿锅边淋醋，加盐翻匀出锅，配米饭。",
+    "timer_seconds": 20
+   }
+  ],
+  "tip": "土豆丝泡水去掉淀粉，炒出来才脆。"
+ },
+ {
+  "id": "air_fryer_wings",
+  "name": "空气炸锅鸡翅配时蔬",
+  "emoji": "🍗",
+  "summary": "不用油，外皮焦香",
+  "cuisine": "western",
+  "spicy": 0,
+  "richness": 2,
+  "minutes": 30,
+  "difficulty": 1,
+  "equipment": [
+   "airFryer"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "treat"
+  ],
+  "ingredients": [
+   {
+    "food_id": "chicken_wing",
+    "grams": 250,
+    "note": "约 5 个"
+   },
+   {
+    "food_id": "broccoli",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "corn",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "soy_sauce",
+    "grams": 8,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、黑胡椒、蒜粉",
+  "steps": [
+   {
+    "text": "鸡翅两面划刀，用酱油、盐、黑胡椒和蒜粉抓匀。",
+    "timer_seconds": 600
+   },
+   {
+    "text": "空气炸锅 190 度，鸡翅铺开烤。",
+    "timer_seconds": 600
+   },
+   {
+    "text": "翻面，把西兰花和玉米放在旁边，再烤。",
+    "timer_seconds": 480
+   },
+   {
+    "text": "装盘。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "鸡翅擦干再腌，烤出来皮更脆。"
+ },
+ {
+  "id": "shrimp_steamed_egg",
+  "name": "虾仁蒸蛋配米饭",
+  "emoji": "🍮",
+  "summary": "嫩滑温和，好消化",
+  "cuisine": "cantonese",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 15,
+  "difficulty": 1,
+  "equipment": [
+   "steamer"
+  ],
+  "meal_types": [
+   "breakfast",
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "gentle",
+   "light"
+  ],
+  "ingredients": [
+   {
+    "food_id": "egg",
+    "grams": 110,
+    "note": "2 个"
+   },
+   {
+    "food_id": "shrimp",
+    "grams": 60,
+    "note": null
+   },
+   {
+    "food_id": "sesame_oil",
+    "grams": 2,
+    "note": null
+   },
+   {
+    "food_id": "soy_sauce",
+    "grams": 5,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、葱花",
+  "steps": [
+   {
+    "text": "鸡蛋打散，加一倍半的温水和一点盐，过筛倒进碗里。",
+    "timer_seconds": null
+   },
+   {
+    "text": "盖上盘子，水开后中火蒸。",
+    "timer_seconds": 420
+   },
+   {
+    "text": "放上虾仁，再蒸到虾仁变红。",
+    "timer_seconds": 180
+   },
+   {
+    "text": "淋酱油和香油，撒葱花，配米饭。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "碗上盖个盘子，蒸出来表面才光滑。"
+ },
+ {
+  "id": "zucchini_egg_mantou",
+  "name": "西葫芦炒蛋配馒头",
+  "emoji": "🥒",
+  "summary": "清爽的家常素菜",
+  "cuisine": "northern",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 15,
+  "difficulty": 1,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "breakfast",
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "light"
+  ],
+  "ingredients": [
+   {
+    "food_id": "zucchini",
+    "grams": 250,
+    "note": null
+   },
+   {
+    "food_id": "egg",
+    "grams": 110,
+    "note": "2 个"
+   },
+   {
+    "food_id": "oil",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "mantou",
+    "grams": 100,
+    "note": "1 个"
+   }
+  ],
+  "seasonings": "盐、蒜",
+  "steps": [
+   {
+    "text": "西葫芦切薄片，鸡蛋打散。",
+    "timer_seconds": null
+   },
+   {
+    "text": "热锅下一半的油，鸡蛋炒成块盛出。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "下剩下的油和蒜，西葫芦炒到变软。",
+    "timer_seconds": 150
+   },
+   {
+    "text": "倒回鸡蛋，加盐翻匀，配馒头。",
+    "timer_seconds": 30
+   }
+  ],
+  "tip": "西葫芦出水快，盐最后放。"
+ },
+ {
+  "id": "scallion_lamb_rice",
+  "name": "洋葱爆羊肉饭",
+  "emoji": "🐑",
+  "summary": "大火快炒，香气足",
+  "cuisine": "northern",
+  "spicy": 0,
+  "richness": 2,
+  "minutes": 15,
+  "difficulty": 2,
+  "equipment": [
+   "wok"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [],
+  "ingredients": [
+   {
+    "food_id": "lamb_slices",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "onion",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "oil",
+    "grams": 10,
+    "note": null
+   },
+   {
+    "food_id": "soy_sauce",
+    "grams": 8,
+    "note": null
+   },
+   {
+    "food_id": "rice",
+    "grams": 150,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、孜然、蒜",
+  "steps": [
+   {
+    "text": "羊肉片用酱油抓匀，洋葱切丝。",
+    "timer_seconds": null
+   },
+   {
+    "text": "锅烧到冒烟再下油，羊肉大火快炒到变色。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "下洋葱和蒜，炒到洋葱微微变软。",
+    "timer_seconds": 60
+   },
+   {
+    "text": "撒孜然和盐翻匀，配米饭。",
+    "timer_seconds": 20
+   }
+  ],
+  "tip": "全程大火，从下锅到出锅不超过三分钟。"
+ },
+ {
+  "id": "chicken_salad",
+  "name": "鸡胸肉牛油果沙拉",
+  "emoji": "🥗",
+  "summary": "轻食，低碳水",
+  "cuisine": "western",
+  "spicy": 0,
+  "richness": 0,
+  "minutes": 20,
+  "difficulty": 1,
+  "equipment": [
+   "pot"
+  ],
+  "meal_types": [
+   "dinner",
+   "lunch"
+  ],
+  "tags": [
+   "light"
+  ],
+  "ingredients": [
+   {
+    "food_id": "chicken_breast",
+    "grams": 150,
+    "note": null
+   },
+   {
+    "food_id": "lettuce",
+    "grams": 100,
+    "note": null
+   },
+   {
+    "food_id": "cucumber",
+    "grams": 80,
+    "note": null
+   },
+   {
+    "food_id": "tomato",
+    "grams": 80,
+    "note": null
+   },
+   {
+    "food_id": "avocado",
+    "grams": 50,
+    "note": null
+   },
+   {
+    "food_id": "corn",
+    "grams": 50,
+    "note": null
+   },
+   {
+    "food_id": "olive_oil",
+    "grams": 8,
+    "note": null
+   }
+  ],
+  "seasonings": "盐、黑胡椒、柠檬汁",
+  "steps": [
+   {
+    "text": "鸡胸肉冷水下锅，水开后转小火煮。",
+    "timer_seconds": 480
+   },
+   {
+    "text": "关火焖一会儿，捞出放凉，撕成丝。",
+    "timer_seconds": 300
+   },
+   {
+    "text": "生菜撕片，黄瓜、番茄、牛油果切块。",
+    "timer_seconds": null
+   },
+   {
+    "text": "所有食材放进大碗，淋橄榄油和柠檬汁，加盐和黑胡椒拌匀。",
+    "timer_seconds": null
+   }
+  ],
+  "tip": "鸡胸肉煮好后焖着放凉，比直接煮熟更嫩。"
+ }
+]

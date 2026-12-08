@@ -16,3 +16,10 @@ Package.resolved
 .env
 *.p8
 *.mobileprovision
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.db

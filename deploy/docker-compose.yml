@@ -1,0 +1,36 @@
+# 一台机器上跑起来的最小配置：后端 + PostgreSQL。
+# 用法：cp deploy/global.env.example deploy/.env（国内版用 cn.env.example），填好后
+#       docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+# 对外提供服务时，前面要再放一层 HTTPS 反向代理；App 只接受 HTTPS 的后端地址。
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    env_file: .env
+    environment:
+      NUO_DATABASE_URL: postgresql+psycopg://nuo:${POSTGRES_PASSWORD}@db:5432/nuo
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: nuo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: nuo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nuo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:

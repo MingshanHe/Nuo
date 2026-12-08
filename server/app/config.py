@@ -1,0 +1,77 @@
+"""服务端配置。全部来自环境变量（前缀 NUO_），不写在代码里。"""
+import secrets
+from functools import lru_cache
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# 任务类型。业务代码只用这些名字，具体模型只出现在路由表里。
+TASK_DECIDE = "decide"
+TASK_COOK_QA = "cook_qa"
+TASK_VISION_FOOD = "vision_food"
+TASK_WEEKLY_REVIEW = "weekly_review"
+TASKS = (TASK_DECIDE, TASK_COOK_QA, TASK_VISION_FOOD, TASK_WEEKLY_REVIEW)
+
+PLANS = ("guest", "free", "paid")
+CONSENT_VERSION = "2026-12"
+CONSENT_HEALTH = "health_data"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="NUO_", env_file=".env", extra="ignore")
+
+    # global 或 cn。国内区域不注册海外模型，海外区域不调用国内接口。
+    region: Literal["global", "cn"] = "global"
+    environment: Literal["dev", "prod"] = "dev"
+    database_url: str = "sqlite:///./nuo.db"
+
+    # 签发访问令牌的密钥。生产环境必须设置；开发环境留空时每次启动随机生成。
+    jwt_secret: str = ""
+    access_token_minutes: int = 30
+    refresh_token_days: int = 60
+
+    # 游客：本机匿名标识换取受限的令牌，登录后并入账户。
+    allow_guest: bool = True
+    # Apple 登录的受众是 App 的包名；Google 登录的受众是 OAuth 客户端编号。
+    apple_audiences: list[str] = []
+    google_audiences: list[str] = []
+
+    # 后台接口的令牌。留空时后台接口不开放。
+    admin_token: str = ""
+
+    # 每个账户每天可以发起的模型请求数。
+    daily_limits: dict[str, int] = {"guest": 15, "free": 30, "paid": 200}
+
+    # 没有配置任何模型密钥时，用内置的演示模型跑通流程。生产环境应关闭。
+    allow_mock_models: bool = True
+    # 兼容 OpenAI 接口的平台，例如 {"deepseek": {"base_url": "...", "api_key_env": "DEEPSEEK_API_KEY"}}
+    openai_compat_providers: dict[str, dict] = {}
+    # 每百万 token 的价格（美元），{"提供方:模型名": [输入, 输出]}，用于成本统计。
+    model_prices: dict[str, list[float]] = {}
+    model_timeout_seconds: float = 40
+
+    max_photo_bytes: int = 5_000_000
+
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    email_from: str = ""
+    email_code_minutes: int = 10
+
+    def resolved_jwt_secret(self) -> str:
+        if self.jwt_secret:
+            return self.jwt_secret
+        if self.environment == "prod":
+            raise RuntimeError("生产环境必须设置 NUO_JWT_SECRET")
+        return _dev_secret()
+
+
+@lru_cache
+def _dev_secret() -> str:
+    return secrets.token_urlsafe(48)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
