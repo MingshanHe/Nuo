@@ -1,0 +1,121 @@
+name: TestFlight
+
+# 打包并上传到 TestFlight。只能手动触发；本机不需要 Xcode。
+# 需要三个仓库密钥：ASC_ISSUER_ID、ASC_KEY_ID、ASC_PRIVATE_KEY（App Store Connect 的 API 密钥）。
+on:
+  workflow_dispatch:
+    inputs:
+      api_host:
+        description: 后端主机名（例如 api.example.com）。留空则是本机模式，不连后端。
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+env:
+  # 国际版。包名要和 developer.apple.com 上注册的、App Store Connect 里建的 App 一致。
+  BUNDLE_ID: app.nutritionagent.global
+  APP_TARGET: NutritionAgentGlobal
+  SCHEME: Global
+  # 构建号每次都要比上一次大。
+  BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+  API_HOST: ${{ inputs.api_host }}
+
+jobs:
+  upload:
+    name: Archive and upload
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paths
+        run: |
+          echo "SIGNING_DIR=$RUNNER_TEMP/signing" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$RUNNER_TEMP/Nuo.xcarchive" >> "$GITHUB_ENV"
+          echo "EXPORT_DIR=$RUNNER_TEMP/export" >> "$GITHUB_ENV"
+          echo "BUILD_LOG=$RUNNER_TEMP/xcodebuild.log" >> "$GITHUB_ENV"
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          command -v xcodegen >/dev/null || brew install xcodegen
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Core logic tests
+        run: swift test --package-path ios/Packages/NutritionCore
+
+      # 临时申请一张发布证书和一份描述文件，装进临时钥匙串。
+      - name: Prepare signing
+        run: |
+          python -m pip install -q "pyjwt[crypto]" cryptography
+          mkdir -p "$SIGNING_DIR"
+          curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$SIGNING_DIR/AppleWWDRCAG3.cer" || true
+          python .github/scripts/testflight_signing.py prepare
+
+      - name: Generate Xcode project
+        run: |
+          cd ios
+          xcodegen generate --spec project.testflight.yml
+
+      - name: Archive
+        run: |
+          set -o pipefail
+          if command -v xcbeautify >/dev/null; then FORMAT="xcbeautify --renderer github-actions"; else FORMAT="tail -n 40"; fi
+          xcodebuild archive \
+            -project ios/NutritionAgent.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$ARCHIVE" \
+            2>&1 | tee "$BUILD_LOG" | $FORMAT
+
+      - name: Export IPA
+        run: |
+          set -o pipefail
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$SIGNING_DIR/ExportOptions.plist" \
+            -exportPath "$EXPORT_DIR" \
+            2>&1 | tee -a "$BUILD_LOG" | tail -n 30
+          ls -la "$EXPORT_DIR"
+
+      - name: Upload to TestFlight
+        run: |
+          IPA=$(ls "$EXPORT_DIR"/*.ipa | head -n 1)
+          set +e
+          xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/upload.log"
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" -ne 0 ] || grep -Eiq "ERROR ITMS|failed to upload|unable to upload|validation failed" "$RUNNER_TEMP/upload.log"; then
+            echo "::error::上传没有成功"
+            exit 1
+          fi
+
+      # 出错时给出日志的末尾，便于排查。
+      - name: Build log on failure
+        if: failure()
+        run: |
+          [ -f "$BUILD_LOG" ] && grep -E "error:|Error|errSec|Provisioning|provisioning|entitlement" "$BUILD_LOG" | tail -n 60 || true
+          [ -f "$BUILD_LOG" ] && tail -n 60 "$BUILD_LOG" || true
+
+      # 不管成功失败都撤销临时证书、删掉描述文件和钥匙串。已经上传的构建不受影响。
+      - name: Clean up signing
+        if: always()
+        run: python .github/scripts/testflight_signing.py cleanup || true
+
+      - name: Wait for the build in App Store Connect
+        run: python .github/scripts/testflight_signing.py verify

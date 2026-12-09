@@ -3,6 +3,8 @@
 # Xcode 工程由 XcodeGen 生成
 ios/*.xcodeproj
 ios/Config/Generated/
+# 打包上传时生成的、带签名设置的工程描述
+ios/project.testflight.yml
 xcuserdata/
 DerivedData/
 *.xcresult

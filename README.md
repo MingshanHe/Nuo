@@ -79,7 +79,26 @@ gh run download --name screenshots --dir screenshots
 cd ios && xcodegen generate && open NutritionAgent.xcodeproj
 ```
 
-装到真机或发 TestFlight 需要 Apple 开发者账号和签名配置，目前没有做。
+### 发到 TestFlight
+
+`testflight.yml` 只能手动触发：归档国际版、签名、上传到 TestFlight。需要 Apple 开发者账号，并且：
+
+- 在 developer.apple.com 注册了包名 `app.nutritionagent.global`，在 App Store Connect 里建了对应的 App。
+- 仓库的 Actions 密钥里有 `ASC_ISSUER_ID`、`ASC_KEY_ID`、`ASC_PRIVATE_KEY`（App Store Connect 的 API 密钥，角色要能管理证书）。
+
+```bash
+gh workflow run testflight.yml
+```
+
+连着后端打包（主机名，不带 `https://`）：
+
+```bash
+gh workflow run testflight.yml -f api_host=api.example.com
+```
+
+流水线机器上没有证书：每次运行用 API 密钥临时申请一张发布证书和一份描述文件，上传后立刻撤销，所以 Apple 可能会发证书相关的通知邮件。已经上传的构建不受影响。构建号取运行次数，自动递增。
+
+应用图标由 `ios/scripts/make_icon.py` 生成（只用 Python 标准库），想换图标时改脚本或直接替换 `ios/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png`（1024×1024，不带透明通道）。
 
 ## 设计上守住的几条
 
