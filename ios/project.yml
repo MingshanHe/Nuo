@@ -34,6 +34,8 @@ targetTemplates:
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 只做 iPhone。写在目标上：XcodeGen 给 iOS 目标的默认值是 iPhone 加 iPad，会盖掉工程级的设置。
+        TARGETED_DEVICE_FAMILY: "1"
     info:
       path: Config/Generated/${target_name}-Info.plist
       properties:
