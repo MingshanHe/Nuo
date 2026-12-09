@@ -1,21 +1,21 @@
 {
-  "_comment": "家用版内置的模型设置（不含密钥）。密钥在仓库的 Actions 密钥 FAMILY_MODEL_KEY（可选 FAMILY_VISION_KEY）里，打包时由 .github/scripts/family_model.py 合进安装包。价格按每百万 token、人民币，只用来估算。",
+  "_comment": "家用版内置的模型设置（不含密钥）。现在用阿里云国际站 Model Studio（新加坡），国内手机也能访问；国际站的密钥只能配国际站的地址，不能和国内百炼（dashscope.aliyuncs.com）混用。密钥在仓库的 Actions 密钥 FAMILY_MODEL_KEY（可选 FAMILY_VISION_KEY）里，打包时由 .github/scripts/family_model.py 合进安装包。价格按每百万 token、美元，只用来估算。",
   "text": {
-    "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "baseURL": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
     "model": "qwen-plus",
     "extraJSON": "{\"enable_thinking\": false}",
-    "inputPrice": 0.8,
-    "outputPrice": 2
+    "inputPrice": 0.4,
+    "outputPrice": 1.2
   },
   "vision": {
-    "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "baseURL": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
     "model": "qwen-vl-max",
     "extraJSON": "",
-    "inputPrice": 1.6,
-    "outputPrice": 4
+    "inputPrice": 0.8,
+    "outputPrice": 3.2
   },
   "enabled": true,
   "dailyCap": 30,
-  "currency": "¥",
+  "currency": "$",
   "strictSchema": false
 }

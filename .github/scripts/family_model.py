@@ -12,6 +12,9 @@ import os
 import pathlib
 import secrets
 import sys
+import time
+import urllib.error
+import urllib.request
 
 SOURCE = pathlib.Path("ios/Config/family-model.json")
 TARGET = pathlib.Path("ios/Core/FamilyAI/Bundled/FamilyModel.json")
@@ -51,12 +54,39 @@ def hide(value: str, pad: bytes) -> str:
     return base64.b64encode(bytes(b ^ pad[i % len(pad)] for i, b in enumerate(data))).decode()
 
 
+def ping(name: str, route: dict, key: str) -> None:
+    """用这个密钥向这条路线问一句最短的话，密钥或模型名不对就不打包。只打印状态，不打印密钥。"""
+    body = dict(json.loads(route["extraJSON"]) if route["extraJSON"] else {})
+    body.update(model=route["model"], max_tokens=20,
+                messages=[{"role": "user", "content": "测试连接。只输出 JSON：{\"ok\": true}"}])
+    request = urllib.request.Request(
+        route["baseURL"].rstrip("/") + "/chat/completions", data=json.dumps(body).encode(), method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+    started = time.monotonic()
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            usage = json.loads(response.read()).get("usage", {})
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode(errors="replace")[:300].replace(key, "***")
+        sys.exit(f"{name}模型 {route['model']} 连不上：HTTP {error.code} {detail}")
+    except (urllib.error.URLError, TimeoutError) as error:
+        # 打包机在海外，网络偶尔不通：不挡住打包，装好后在 App 里点“测试连接”再确认。
+        print(f"::warning::{name}模型 {route['model']} 这次没连上（{error}），请装好后在 App 里测试连接。")
+        return
+    print(f"{name}模型 {route['model']} 连上了：{time.monotonic() - started:.1f} 秒，{usage.get('total_tokens', '?')} 个 token。")
+
+
 def main() -> None:
     text_key = os.environ.get("FAMILY_MODEL_KEY", "").strip()
     vision_key = os.environ.get("FAMILY_VISION_KEY", "").strip()
     if not text_key:
         sys.exit("没有找到仓库密钥 FAMILY_MODEL_KEY。请在 GitHub 仓库的 Settings › Secrets and variables › Actions 里添加。")
+    print(f"::add-mask::{text_key}")
+    if vision_key:
+        print(f"::add-mask::{vision_key}")
     settings = check(json.loads(SOURCE.read_text()))
+    ping("文字", settings["text"], text_key)
+    ping("拍照", settings["vision"], vision_key or text_key)
     pad = secrets.token_bytes(32)
     bundle = {
         "settings": settings,

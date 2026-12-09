@@ -26,16 +26,16 @@ struct ModelRoute: Codable, Equatable {
 /// 家用版的模型设置。密钥不在这里：内置在安装包里，或者存在钥匙串里。
 struct ModelSettings: Codable, Equatable {
     /// 推荐、出去吃、做菜问答、每周回顾：要快，用不思考的文字模型。
-    var text = ModelRoute(baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus",
-                          extraJSON: #"{"enable_thinking": false}"#, inputPrice: 0.8, outputPrice: 2)
+    var text = ModelRoute(baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: "qwen-plus",
+                          extraJSON: #"{"enable_thinking": false}"#, inputPrice: 0.4, outputPrice: 1.2)
     /// 拍照识别：用视觉模型。
-    var vision = ModelRoute(baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-vl-max",
-                            inputPrice: 1.6, outputPrice: 4)
+    var vision = ModelRoute(baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: "qwen-vl-max",
+                            inputPrice: 0.8, outputPrice: 3.2)
     var enabled = true
     /// 每台手机每天最多调用几次，到了就改用规则，避免花费失控。
     var dailyCap = 30
     /// 花费的货币符号。
-    var currency = "¥"
+    var currency = "$"
     /// 要求模型按 JSON Schema 输出；为假或接口不支持时用普通 JSON 模式，输出仍由代码复核。
     var strictSchema = false
 }
@@ -48,27 +48,35 @@ struct ModelReply {
     var seconds: Double
 }
 
-/// 手机直接调用兼容 OpenAI 格式的 Chat Completions 接口（家用版默认阿里云百炼的通义千问）。不经过 Nuo 的服务器。
+/// 手机直接调用兼容 OpenAI 格式的 Chat Completions 接口（家用版默认阿里云 Model Studio 的通义千问）。不经过 Nuo 的服务器。
 struct ModelClient {
     let route: ModelRoute
     let apiKey: String
     var strictSchema = false
     var session: URLSession = .shared
 
+    /// 要求的输出格式：先按设置要 JSON Schema 或普通 JSON；接口不认（400）就降一级再试，最后不带格式参数。
+    /// 不管哪一级，输出都由代码解析和复核。
+    enum OutputFormat {
+        case schema, json, plain
+    }
+
     func complete(system: String, user: String, images: [Data] = [], schemaName: String,
                   schema: [String: Any], timeout: TimeInterval) async throws -> ModelReply {
-        do {
-            return try await send(system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-                                  strict: strictSchema, timeout: timeout)
-        } catch let error as APIError where error.status == 400 && strictSchema {
-            // 有的接口不认 json_schema：改用普通 JSON 模式再试一次，输出仍由代码复核。
-            return try await send(system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-                                  strict: false, timeout: timeout)
+        var formats: [OutputFormat] = strictSchema ? [.schema, .json, .plain] : [.json, .plain]
+        while true {
+            let format = formats.removeFirst()
+            do {
+                return try await send(system: system, user: user, images: images, schemaName: schemaName, schema: schema,
+                                      format: format, timeout: timeout)
+            } catch let error as APIError where error.status == 400 && !formats.isEmpty {
+                continue
+            }
         }
     }
 
     private func send(system: String, user: String, images: [Data], schemaName: String, schema: [String: Any],
-                      strict: Bool, timeout: TimeInterval) async throws -> ModelReply {
+                      format: OutputFormat, timeout: TimeInterval) async throws -> ModelReply {
         let trimmed = route.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let base = URL(string: trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed),
               base.scheme == "https" else {
@@ -96,13 +104,16 @@ struct ModelClient {
         var body: [String: Any] = route.extra
         body["model"] = route.model.trimmingCharacters(in: .whitespaces)
         body["messages"] = [systemMessage, userMessage]
-        if strict {
-            var format: [String: Any] = ["name": schemaName]
-            format["schema"] = schema
-            format["strict"] = true
-            body["response_format"] = ["type": "json_schema", "json_schema": format] as [String: Any]
-        } else {
+        switch format {
+        case .schema:
+            var described: [String: Any] = ["name": schemaName]
+            described["schema"] = schema
+            described["strict"] = true
+            body["response_format"] = ["type": "json_schema", "json_schema": described] as [String: Any]
+        case .json:
             body["response_format"] = ["type": "json_object"]
+        case .plain:
+            break
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 

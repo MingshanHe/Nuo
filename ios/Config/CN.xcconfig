@@ -1,5 +1,5 @@
 // 家用版（cn-family 分支）：给家里几个人在中国大陆测试用。
-// 不连后端、没有账户和订阅，数据只在手机上；AI 由手机直接调用兼容 OpenAI 格式的模型接口（默认阿里云百炼的通义千问）。
+// 不连后端、没有账户和订阅，数据只在手机上；AI 由手机直接调用兼容 OpenAI 格式的模型接口（默认阿里云 Model Studio 的通义千问）。
 // 只通过 TestFlight 内部测试分发，不上架。
 PRODUCT_BUNDLE_IDENTIFIER = app.nutritionagent.cn
 APP_DISPLAY_NAME = Nuo 家用
@@ -13,5 +13,5 @@ API_HOST =
 AUTH_PROVIDERS =
 
 // 权限说明（写进 Info.plist）。
-CAMERA_USAGE_TEXT = 拍下这一餐，用来记录饮食。照片保存在这台手机上；只有在你打开 AI 识别时，才会把缩小后的照片直接发给国内的大模型服务，不经过 Nuo 的服务器。
+CAMERA_USAGE_TEXT = 拍下这一餐，用来记录饮食。照片保存在这台手机上；只有在你打开 AI 识别时，才会把缩小后的照片直接发给阿里云的大模型服务，不经过 Nuo 的服务器。
 LOCATION_USAGE_TEXT = 找附近的餐厅时用一次你的位置。位置只在手机和苹果地图之间，不发给模型。
