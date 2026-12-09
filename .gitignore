@@ -25,3 +25,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 *.db
+
+# 家用版打包时生成的内置模型设置和密钥，绝不能提交。
+ios/Core/FamilyAI/Bundled/

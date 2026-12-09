@@ -10,7 +10,10 @@ import NutritionCore
 @Observable
 final class FamilyAI {
     private(set) var settings: ModelSettings
+    /// 文字用的密钥有了（内置的或手动填的）。
     private(set) var hasKey: Bool
+    /// 拍照用的密钥有了：单独填的，或者沿用文字的。
+    private(set) var hasVisionKey: Bool
     private(set) var usage: [AIUsageDay]
     /// 最近一次失败的原因，设置页显示。
     private(set) var lastError: String?
@@ -18,6 +21,8 @@ final class FamilyAI {
     @ObservationIgnored private let store: AppStore
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var weeklyCache: (key: String, review: WeeklyReview)?
+    /// 打包时内置的设置和密钥。有它时家人不用做任何设置，只能开关 AI。
+    @ObservationIgnored let bundled: BundledModelConfig?
 
     /// 交互的功能（推荐、出去吃）等这么久，到点就改用规则。
     static let quickTimeout: TimeInterval = 45
@@ -27,59 +32,91 @@ final class FamilyAI {
     private static let settingsKey = "family.model.settings"
     private static let usageKey = "family.model.usage"
 
-    init(store: AppStore, defaults: UserDefaults = .standard) {
+    init(store: AppStore, defaults: UserDefaults = .standard, bundled: BundledModelConfig? = BundledModelConfig.shared) {
         self.store = store
         self.defaults = defaults
-        settings = defaults.data(forKey: Self.settingsKey)
-            .flatMap { try? JSONDecoder().decode(ModelSettings.self, from: $0) } ?? ModelSettings()
+        self.bundled = bundled
+        let saved = defaults.data(forKey: Self.settingsKey)
+            .flatMap { try? JSONDecoder().decode(ModelSettings.self, from: $0) }
+        if let bundled {
+            // 内置的设置为准，只保留这台手机上的开关。
+            settings = bundled.settings
+            settings.enabled = saved?.enabled ?? bundled.settings.enabled
+        } else {
+            settings = saved ?? ModelSettings()
+        }
         usage = defaults.data(forKey: Self.usageKey)
             .flatMap { try? JSONDecoder().decode([AIUsageDay].self, from: $0) } ?? []
-        hasKey = ModelKeyStore.load() != nil
+        hasKey = false
+        hasVisionKey = false
+        refreshKeys()
+    }
+
+    var isBundled: Bool { bundled != nil }
+
+    private var textKey: String? { bundled?.decodedTextKey ?? ModelKeyStore.load(.text) }
+    private var visionKey: String? { bundled?.decodedVisionKey ?? ModelKeyStore.load(.vision) ?? textKey }
+
+    private func refreshKeys() {
+        hasKey = textKey != nil
+        hasVisionKey = visionKey != nil
     }
 
     // MARK: 设置
 
     /// 可以调用模型：打开了、填了密钥、今天还没到上限。
     var isReady: Bool { settings.enabled && hasKey && !reachedCap }
+    var canRecognize: Bool { settings.enabled && hasVisionKey && !reachedCap }
     var reachedCap: Bool { today.calls >= settings.dailyCap }
 
     var today: AIUsageDay { usage.first { $0.day == Self.dayKey(Date()) } ?? AIUsageDay(day: Self.dayKey(Date())) }
 
-    /// 最近 30 天的估算花费（美元）。
+    /// 最近 30 天的估算花费，货币见 settings.currency。
     var monthCost: Double {
-        usage.suffix(30).reduce(0) { $0 + $1.cost(inputPrice: settings.inputPrice, outputPrice: settings.outputPrice) }
+        usage.suffix(30).reduce(0) { $0 + ($1.spent ?? 0) }
     }
 
     func update(_ new: ModelSettings) {
         var cleaned = new
-        cleaned.baseURL = new.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        cleaned.model = new.model.trimmingCharacters(in: .whitespacesAndNewlines)
-        cleaned.dailyCap = min(max(new.dailyCap, 1), 500)
+        if let bundled {
+            // 内置版只能开关。
+            cleaned = bundled.settings
+            cleaned.enabled = new.enabled
+        }
+        cleaned.dailyCap = min(max(cleaned.dailyCap, 1), 500)
         settings = cleaned
         weeklyCache = nil
         if let data = try? JSONEncoder().encode(cleaned) { defaults.set(data, forKey: Self.settingsKey) }
     }
 
-    func setKey(_ key: String?) {
-        let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines)
-        ModelKeyStore.save(trimmed)
-        hasKey = ModelKeyStore.load() != nil
+    func setKey(_ key: String?, slot: ModelKeyStore.Slot) {
+        guard bundled == nil else { return }
+        ModelKeyStore.save(key?.trimmingCharacters(in: .whitespacesAndNewlines), slot: slot)
+        refreshKeys()
         lastError = nil
     }
 
-    /// 连通测试：问一句最短的话，看能不能连上、要多久。也计入用量。
+    /// 手动单独填了拍照用的密钥。
+    var hasOwnVisionKey: Bool { bundled == nil && ModelKeyStore.load(.vision) != nil }
+
+    /// 连通测试：文字和拍照两条路线各问一句最短的话，看能不能连上、要多久。不计入每日次数。
     func testConnection() async -> String {
-        guard hasKey else { return "还没有填密钥。" }
-        do {
-            let reply = try await call(system: AIPrompts.ping, user: "测试连接。", schemaName: "ping",
-                                       schema: AISchemas.ping, timeout: Self.quickTimeout, countsTowardCap: false)
-            let seconds = String(format: "%.1f", reply.seconds)
-            return "连上了：\(settings.model) 用了 \(seconds) 秒，\(reply.inputTokens + reply.outputTokens) 个 token。"
-        } catch let error as APIError {
-            return error.message
-        } catch {
-            return "没有连上。"
+        guard hasKey else { return "还没有密钥。" }
+        var lines: [String] = []
+        for (label, vision) in [("文字", false), ("拍照", true)] {
+            let route = vision ? settings.vision : settings.text
+            do {
+                let reply = try await call(system: AIPrompts.ping, user: "测试连接。", vision: vision, schemaName: "ping",
+                                           schema: AISchemas.ping, timeout: Self.quickTimeout, countsTowardCap: false)
+                lines.append("\(label)（\(route.model)）：连上了，\(String(format: "%.1f", reply.seconds)) 秒，"
+                             + "\(reply.inputTokens + reply.outputTokens) 个 token。")
+            } catch let error as APIError {
+                lines.append("\(label)（\(route.model)）：\(error.message)")
+            } catch {
+                lines.append("\(label)（\(route.model)）：没有连上。")
+            }
         }
+        return lines.joined(separator: "\n")
     }
 
     // MARK: 这一顿吃什么
@@ -91,7 +128,7 @@ final class FamilyAI {
             profile: store.profile, states: store.todayStates, mealType: mealType, minutesAvailable: minutes,
             maxSpicy: maxSpicy, eatenToday: store.todaySummary.intake, recentRecipeIDs: store.recentRecipeIDs,
             excludedRecipeIDs: excluded, now: Date())
-        let model = settings.model
+        let model = settings.text.model
         return AsyncThrowingStream { continuation in
             let task = Task { @MainActor in
                 let pool = AIDecide.pool(context, advisor: advisor)
@@ -166,7 +203,7 @@ final class FamilyAI {
             let checked = AICook.accept(AIJSON.decode(AICook.Output.self, from: reply.text), constraints: constraints,
                                         db: store.db)
             if let answer = checked.answer {
-                return CookAnswer(answer: answer, engine: settings.model, aiGenerated: true)
+                return CookAnswer(answer: answer, engine: settings.text.model, aiGenerated: true)
             }
             // 回答里提到了忌口的东西：告诉模型，重新回答一次。
             prompt += "\n\n" + checked.problem
@@ -179,7 +216,8 @@ final class FamilyAI {
 
     func recognize(jpeg: Data) async throws -> PhotoDraft {
         let reply = try await call(system: AIPrompts.vision(db: store.db), user: "识别这张照片里的食物。", images: [jpeg],
-                                   schemaName: "photo_food", schema: AISchemas.vision, timeout: Self.slowTimeout)
+                                   vision: true, schemaName: "photo_food", schema: AISchemas.vision,
+                                   timeout: Self.slowTimeout)
         guard let output = AIJSON.decode(AIVision.Output.self, from: reply.text) else {
             throw APIError(status: 0, code: "format", message: "模型的识别结果看不懂。")
         }
@@ -189,7 +227,7 @@ final class FamilyAI {
                             alternatives: item.alternatives.map { PhotoDraft.Option(foodID: $0.foodID, name: $0.name) },
                             warning: item.warning)
         }
-        return PhotoDraft(isFood: output.isFood && !items.isEmpty, items: items, engine: settings.effectiveVisionModel,
+        return PhotoDraft(isFood: output.isFood && !items.isEmpty, items: items, engine: settings.vision.model,
                           aiGenerated: true)
     }
 
@@ -201,51 +239,54 @@ final class FamilyAI {
         let facts = store.weeklyReview()
         guard facts.count >= 2 else { return nil }
         let loggedDays = store.summaries(days: 7).filter { $0.mealCount > 0 }.count
-        let key = "\(Self.dayKey(Date()))-\(hideCalories)-\(loggedDays)-\(settings.model)"
+        let key = "\(Self.dayKey(Date()))-\(hideCalories)-\(loggedDays)-\(settings.text.model)"
         if let weeklyCache, weeklyCache.key == key { return weeklyCache.review }
         guard let reply = try? await call(system: AIPrompts.weekly, user: AIWeekly.prompt(facts: facts),
                                           schemaName: "weekly_review", schema: AISchemas.weekly,
                                           timeout: Self.slowTimeout),
               let sentences = AIWeekly.accept(AIJSON.decode(AIWeekly.Output.self, from: reply.text), facts: facts,
                                               constraints: store.profile.constraints, db: store.db) else { return nil }
-        let review = WeeklyReview(sentences: sentences, engine: settings.model, aiGenerated: true)
+        let review = WeeklyReview(sentences: sentences, engine: settings.text.model, aiGenerated: true)
         weeklyCache = (key, review)
         return review
     }
 
     // MARK: 调用与记账
 
-    private func call(system: String, user: String, images: [Data] = [], schemaName: String, schema: [String: Any],
-                      timeout: TimeInterval, countsTowardCap: Bool = true) async throws -> ModelReply {
-        guard let key = ModelKeyStore.load() else {
-            throw APIError(status: 0, code: "no_key", message: "还没有填模型密钥。")
+    private func call(system: String, user: String, images: [Data] = [], vision: Bool = false, schemaName: String,
+                      schema: [String: Any], timeout: TimeInterval, countsTowardCap: Bool = true) async throws -> ModelReply {
+        let route = vision ? settings.vision : settings.text
+        guard let key = vision ? visionKey : textKey else {
+            throw APIError(status: 0, code: "no_key", message: "还没有模型密钥。")
         }
         if countsTowardCap, reachedCap {
             throw APIError(status: 429, code: "cap", message: "今天的 AI 次数用完了，改用规则。")
         }
-        let client = ModelClient(settings: settings, apiKey: key)
+        let client = ModelClient(route: route, apiKey: key, strictSchema: settings.strictSchema)
         do {
             let reply = try await client.complete(system: system, user: user, images: images, schemaName: schemaName,
                                                   schema: schema, timeout: timeout)
-            record(calls: 1, input: reply.inputTokens, output: reply.outputTokens)
+            record(calls: 1, input: reply.inputTokens, output: reply.outputTokens,
+                   spent: route.cost(input: reply.inputTokens, output: reply.outputTokens))
             lastError = nil
             return reply
         } catch let error as APIError {
             // 失败的请求也算一次，避免一直重试把额度耗光。
-            record(calls: 1, input: 0, output: 0)
+            record(calls: 1, input: 0, output: 0, spent: 0)
             lastError = error.message
             throw error
         }
     }
 
-    private func record(calls: Int, input: Int, output: Int) {
+    private func record(calls: Int, input: Int, output: Int, spent: Double) {
         let day = Self.dayKey(Date())
         if let index = usage.firstIndex(where: { $0.day == day }) {
             usage[index].calls += calls
             usage[index].inputTokens += input
             usage[index].outputTokens += output
+            usage[index].spent = (usage[index].spent ?? 0) + spent
         } else {
-            usage.append(AIUsageDay(day: day, calls: calls, inputTokens: input, outputTokens: output))
+            usage.append(AIUsageDay(day: day, calls: calls, inputTokens: input, outputTokens: output, spent: spent))
         }
         usage = Array(usage.suffix(90))
         if let data = try? JSONEncoder().encode(usage) { defaults.set(data, forKey: Self.usageKey) }

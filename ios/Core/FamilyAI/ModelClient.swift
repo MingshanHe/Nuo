@@ -1,26 +1,43 @@
 import Foundation
 import Security
 
-/// 家用版的模型设置。密钥不在这里，单独放在钥匙串里。
-struct ModelSettings: Codable, Equatable {
-    /// 兼容 OpenAI 格式的接口地址，到 /v1 为止。
-    var baseURL = "https://api.sakana.ai/v1"
-    var model = "fugu"
-    /// 拍照识别用的模型；留空时和上面相同。
-    var visionModel = ""
-    var enabled = true
-    /// 每天最多调用几次，到了就改用规则，避免花费失控。
-    var dailyCap = 20
-    /// 每百万 token 的价格（美元），只用来估算花费。
-    var inputPrice = 5.0
-    var outputPrice = 25.0
-    /// 要求模型按 JSON Schema 输出；接口不支持时自动退回普通 JSON 模式。
-    var strictSchema = true
+/// 一条调用路线：接口地址、模型和附加参数。文字和拍照各用一条，可以是不同的服务商。
+struct ModelRoute: Codable, Equatable {
+    /// 兼容 OpenAI 格式的接口地址，到 /v1（或服务商给的前缀）为止。
+    var baseURL: String
+    var model: String
+    /// 原样并入请求体的附加参数（JSON 对象），例如关闭思考：{"enable_thinking": false}。
+    var extraJSON: String = ""
+    /// 每百万 token 的价格，只用来估算花费。
+    var inputPrice: Double = 0
+    var outputPrice: Double = 0
 
-    var effectiveVisionModel: String {
-        let trimmed = visionModel.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? model : trimmed
+    var extra: [String: Any] {
+        guard let data = extraJSON.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        return object
     }
+
+    func cost(input: Int, output: Int) -> Double {
+        (Double(input) * inputPrice + Double(output) * outputPrice) / 1_000_000
+    }
+}
+
+/// 家用版的模型设置。密钥不在这里：内置在安装包里，或者存在钥匙串里。
+struct ModelSettings: Codable, Equatable {
+    /// 推荐、出去吃、做菜问答、每周回顾：要快，用不思考的文字模型。
+    var text = ModelRoute(baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus",
+                          extraJSON: #"{"enable_thinking": false}"#, inputPrice: 0.8, outputPrice: 2)
+    /// 拍照识别：用视觉模型。
+    var vision = ModelRoute(baseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-vl-max",
+                            inputPrice: 1.6, outputPrice: 4)
+    var enabled = true
+    /// 每台手机每天最多调用几次，到了就改用规则，避免花费失控。
+    var dailyCap = 30
+    /// 花费的货币符号。
+    var currency = "¥"
+    /// 要求模型按 JSON Schema 输出；为假或接口不支持时用普通 JSON 模式，输出仍由代码复核。
+    var strictSchema = false
 }
 
 /// 模型的一次回答。
@@ -31,18 +48,19 @@ struct ModelReply {
     var seconds: Double
 }
 
-/// 手机直接调用兼容 OpenAI 格式的 Chat Completions 接口（默认 Sakana Fugu）。不经过 Nuo 的服务器。
+/// 手机直接调用兼容 OpenAI 格式的 Chat Completions 接口（家用版默认阿里云百炼的通义千问）。不经过 Nuo 的服务器。
 struct ModelClient {
-    let settings: ModelSettings
+    let route: ModelRoute
     let apiKey: String
+    var strictSchema = false
     var session: URLSession = .shared
 
     func complete(system: String, user: String, images: [Data] = [], schemaName: String,
                   schema: [String: Any], timeout: TimeInterval) async throws -> ModelReply {
         do {
             return try await send(system: system, user: user, images: images, schemaName: schemaName, schema: schema,
-                                  strict: settings.strictSchema, timeout: timeout)
-        } catch let error as APIError where error.status == 400 && settings.strictSchema {
+                                  strict: strictSchema, timeout: timeout)
+        } catch let error as APIError where error.status == 400 && strictSchema {
             // 有的接口不认 json_schema：改用普通 JSON 模式再试一次，输出仍由代码复核。
             return try await send(system: system, user: user, images: images, schemaName: schemaName, schema: schema,
                                   strict: false, timeout: timeout)
@@ -51,7 +69,7 @@ struct ModelClient {
 
     private func send(system: String, user: String, images: [Data], schemaName: String, schema: [String: Any],
                       strict: Bool, timeout: TimeInterval) async throws -> ModelReply {
-        let trimmed = settings.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = route.baseURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let base = URL(string: trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed),
               base.scheme == "https" else {
             throw APIError(status: 0, code: "config", message: "模型接口地址要以 https:// 开头。")
@@ -75,7 +93,8 @@ struct ModelClient {
         }
         let systemMessage: [String: Any] = ["role": "system", "content": system]
         let userMessage: [String: Any] = ["role": "user", "content": userContent]
-        var body: [String: Any] = ["model": images.isEmpty ? settings.model : settings.effectiveVisionModel]
+        var body: [String: Any] = route.extra
+        body["model"] = route.model.trimmingCharacters(in: .whitespaces)
         body["messages"] = [systemMessage, userMessage]
         if strict {
             var format: [String: Any] = ["name": schemaName]
@@ -142,16 +161,23 @@ struct ModelClient {
     }
 }
 
-/// 模型密钥。只存在这台手机的钥匙串里，不进备份导出，不上传。
+/// 手动填的模型密钥（没有内置密钥时用）。只存在这台手机的钥匙串里，不进备份导出，不上传。
 enum ModelKeyStore {
-    private static let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "app.nutritionagent.family.model",
-        kSecAttrAccount as String: "apiKey",
-    ]
+    enum Slot: String {
+        case text = "apiKey"
+        case vision = "visionKey"
+    }
 
-    static func load() -> String? {
-        var lookup = query
+    private static func query(_ slot: Slot) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "app.nutritionagent.family.model",
+            kSecAttrAccount as String: slot.rawValue,
+        ]
+    }
+
+    static func load(_ slot: Slot) -> String? {
+        var lookup = query(slot)
         lookup[kSecReturnData as String] = true
         lookup[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
@@ -160,13 +186,43 @@ enum ModelKeyStore {
         return key
     }
 
-    static func save(_ key: String?) {
-        SecItemDelete(query as CFDictionary)
+    static func save(_ key: String?, slot: Slot) {
+        SecItemDelete(query(slot) as CFDictionary)
         guard let key, !key.isEmpty, let data = key.data(using: .utf8) else { return }
-        var item = query
+        var item = query(slot)
         item[kSecValueData as String] = data
         // 只留在这台设备上，不随 iCloud 钥匙串同步。
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
+    }
+}
+
+/// 打包时内置的模型设置和密钥。只有家用版的 TestFlight 包里有这个文件（由流水线按仓库密钥生成，不进仓库）。
+///
+/// 密钥做了简单的异或，只是为了不让它以明文出现在安装包里；拿到安装包的人仍然可以还原。
+/// 所以要用单独的密钥，在服务商的控制台设好额度上限，泄露了就作废换新的、重新打包。
+struct BundledModelConfig: Decodable {
+    var settings: ModelSettings
+    var pad: String
+    var textKey: String
+    var visionKey: String
+
+    static let fileName = "FamilyModel"
+    static let shared: BundledModelConfig? = {
+        guard let url = Bundle.main.url(forResource: fileName, withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(BundledModelConfig.self, from: data)
+    }()
+
+    var decodedTextKey: String? { Self.reveal(textKey, pad: pad) }
+    /// 拍照的密钥没单独给时用文字的。
+    var decodedVisionKey: String? { Self.reveal(visionKey, pad: pad) ?? decodedTextKey }
+
+    static func reveal(_ value: String, pad: String) -> String? {
+        guard let bytes = Data(base64Encoded: value), let mask = Data(base64Encoded: pad), !bytes.isEmpty,
+              !mask.isEmpty else { return nil }
+        let plain = Data(bytes.enumerated().map { $0.element ^ mask[mask.startIndex + $0.offset % mask.count] })
+        guard let key = String(data: plain, encoding: .utf8), !key.isEmpty else { return nil }
+        return key
     }
 }

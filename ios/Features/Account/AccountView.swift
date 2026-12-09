@@ -194,7 +194,7 @@ struct AccountView: View {
         } header: {
             Text("家用测试版")
         } footer: {
-            Text("没有账户和服务器：画像、记录和照片只保存在这台手机上。换手机或删掉 App 前，请先在下面“导出我的数据”，存到“文件”或微信里。AI 由这台手机直接调用你设置的模型服务。")
+            Text("没有账户和服务器：画像、记录和照片只保存在这台手机上。换手机或删掉 App 前，请先在下面“导出我的数据”，存到“文件”或微信里。AI 由这台手机直接调用模型服务。")
         }
     }
 
@@ -273,7 +273,7 @@ struct AccountView: View {
 
     private var engineText: String {
         if let family = backend.family {
-            return family.isReady ? "\(family.settings.model)（手机直连）" : "本机规则引擎"
+            return family.isReady ? "\(family.settings.text.model)（手机直连）" : "本机规则引擎"
         }
         guard backend.canDecide else { return "本机规则引擎" }
         return backend.config?.demoModels == true ? "服务器（演示模型）" : "服务器上的模型"
@@ -708,7 +708,7 @@ struct AboutView: View {
             Section("数字从哪里来") {
                 Text("热量和营养数值由食物成分表按用量计算，都是估算值，所以显示为区间。内置的成分表和食谱是起步用的示例数据。")
                 if AppConfig.isFamily {
-                    Text("这是家用测试版：打开 AI 后，推荐、做菜问答、拍照识别和每周回顾由手机直接调用你设置的模型生成，并标明“AI 生成”。模型只负责挑选和措辞：忌口由代码逐项校验，营养数值来自成分表。没有服务器，数据只在这台手机上。")
+                    Text("这是家用测试版：打开 AI 后，推荐、做菜问答、拍照识别和每周回顾由手机直接调用国内的大模型服务（阿里云百炼）生成，并标明“AI 生成”。模型只负责挑选和措辞：忌口由代码逐项校验，营养数值来自成分表。没有服务器，数据只在这台手机上。")
                 } else if backend.isEnabled {
                     Text("连上服务器时，推荐、做菜问答、拍照识别和每周回顾由服务器上的模型生成，并标明“AI 生成”。模型只负责挑选和措辞：忌口由代码逐项校验，营养数值来自成分表。")
                     Text("为此，画像和记录会上传到服务器；身体信息和状态只有在你单独同意后才上传，照片只在识别时上传、识别完不保留。连不上服务器时，由本机的规则引擎给出推荐。")

@@ -528,15 +528,18 @@ public struct AIUsageDay: Codable, Equatable, Sendable {
     public var calls: Int
     public var inputTokens: Int
     public var outputTokens: Int
+    /// 按每次调用所用路线的价格累计的估算花费。文字和拍照的价格不同，所以在记账时就算好。
+    public var spent: Double?
 
-    public init(day: String, calls: Int = 0, inputTokens: Int = 0, outputTokens: Int = 0) {
+    public init(day: String, calls: Int = 0, inputTokens: Int = 0, outputTokens: Int = 0, spent: Double? = nil) {
         self.day = day
         self.calls = calls
         self.inputTokens = inputTokens
         self.outputTokens = outputTokens
+        self.spent = spent
     }
 
-    /// 按每百万 token 的价格（美元）估算。
+    /// 按每百万 token 的价格估算。
     public func cost(inputPrice: Double, outputPrice: Double) -> Double {
         (Double(inputTokens) * inputPrice + Double(outputTokens) * outputPrice) / 1_000_000
     }

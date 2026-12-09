@@ -76,6 +76,14 @@ jobs:
           curl -fsSL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$SIGNING_DIR/AppleWWDRCAG3.cer" || true
           python .github/scripts/testflight_signing.py prepare
 
+      # 家用版：把模型设置和密钥合进安装包，家人不用自己设置。密钥来自仓库的 Actions 密钥。
+      - name: Embed family model settings
+        if: inputs.edition == 'family'
+        env:
+          FAMILY_MODEL_KEY: ${{ secrets.FAMILY_MODEL_KEY }}
+          FAMILY_VISION_KEY: ${{ secrets.FAMILY_VISION_KEY }}
+        run: python .github/scripts/family_model.py
+
       - name: Generate Xcode project
         run: |
           cd ios

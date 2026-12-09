@@ -87,7 +87,7 @@ final class Backend {
     /// 家用版由手机直接调用模型，打开、填了密钥、没到每日上限时可用。
     var canDecide: Bool { config?.features.decide == true || familyReady }
     var canAskCook: Bool { config?.features.cookQA == true || familyReady }
-    var canRecognizePhoto: Bool { config?.features.photo == true || familyReady }
+    var canRecognizePhoto: Bool { config?.features.photo == true || family?.canRecognize == true }
     var canReviewWeekly: Bool { config?.features.weeklyReview == true || familyReady }
     private var familyReady: Bool { family?.isReady == true }
     /// 服务端可以代为请求 Google 地图找店。

@@ -1,0 +1,21 @@
+{
+  "_comment": "家用版内置的模型设置（不含密钥）。密钥在仓库的 Actions 密钥 FAMILY_MODEL_KEY（可选 FAMILY_VISION_KEY）里，打包时由 .github/scripts/family_model.py 合进安装包。价格按每百万 token、人民币，只用来估算。",
+  "text": {
+    "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model": "qwen-plus",
+    "extraJSON": "{\"enable_thinking\": false}",
+    "inputPrice": 0.8,
+    "outputPrice": 2
+  },
+  "vision": {
+    "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model": "qwen-vl-max",
+    "extraJSON": "",
+    "inputPrice": 1.6,
+    "outputPrice": 4
+  },
+  "enabled": true,
+  "dailyCap": 30,
+  "currency": "¥",
+  "strictSchema": false
+}

@@ -1,15 +1,19 @@
 import SwiftUI
 import NutritionCore
 
-/// 家用版的 AI 设置：接口、模型、密钥、每日上限、连通测试和用量。
+/// 家用版的 AI 设置。
+///
+/// 安装包里内置了模型和密钥时，家人只看到开关、连通测试和用量；
+/// 没有内置时（自己编译的开发版），可以手动填文字和拍照两条路线的接口、模型和密钥。
 struct FamilyAISettingsView: View {
     let family: FamilyAI
 
     @State private var draft = ModelSettings()
-    @State private var keyInput = ""
+    @State private var textKeyInput = ""
+    @State private var visionKeyInput = ""
     @State private var testing = false
     @State private var testResult: String?
-    @State private var confirmRemoveKey = false
+    @State private var confirmRemoveKeys = false
 
     var body: some View {
         Form {
@@ -18,42 +22,12 @@ struct FamilyAISettingsView: View {
                 LabeledContent("状态", value: status)
                     .accessibilityIdentifier("family.status")
             } footer: {
-                Text("关掉或没有密钥时，推荐、做菜问答、每周回顾都由本机规则给出，拍照后手动添加食物。")
+                Text("关掉或今天的次数用完时，推荐、做菜问答、每周回顾由本机规则给出，拍照后手动添加食物。")
             }
 
             Section {
-                if family.hasKey {
-                    LabeledContent("密钥", value: "已保存在这台手机上")
-                    Button("删除密钥", role: .destructive) { confirmRemoveKey = true }
-                } else {
-                    SecureField("粘贴模型服务的 API 密钥", text: $keyInput)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("family.key")
-                    Button("保存密钥") {
-                        family.setKey(keyInput)
-                        keyInput = ""
-                    }
-                    .disabled(keyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            } header: {
-                Text("密钥")
-            } footer: {
-                Text("密钥只存在这台手机的钥匙串里，不会导出、不会上传。请用单独为家里人建的密钥，并在模型服务的控制台里设好用量上限、关闭用数据训练。")
-            }
-
-            Section {
-                TextField("接口地址", text: binding(\.baseURL))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                TextField("模型", text: binding(\.model))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                TextField("拍照识别用的模型（留空同上）", text: binding(\.visionModel))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Toggle("要求按 JSON Schema 输出", isOn: binding(\.strictSchema))
+                LabeledContent("文字", value: draft.text.model)
+                LabeledContent("拍照识别", value: draft.vision.model)
                 Button(testing ? "正在测试…" : "测试连接") {
                     testing = true
                     testResult = nil
@@ -68,37 +42,31 @@ struct FamilyAISettingsView: View {
                     Text(testResult).font(.footnote).foregroundStyle(.secondary)
                 }
             } header: {
-                Text("模型接口")
+                Text("模型")
             } footer: {
-                Text("兼容 OpenAI 格式的 Chat Completions 接口，默认是 Sakana 的 Fugu。照片、画像摘要和今天的摄入会发给这个服务；位置和店名不发。")
+                Text(family.isBundled
+                     ? "模型和密钥已经内置在这个安装包里，不用设置。推荐、出去吃、做菜问答、每周回顾用文字模型；拍照识别用视觉模型。"
+                     : "推荐、出去吃、做菜问答、每周回顾用文字模型；拍照识别用视觉模型。")
+            }
+
+            if !family.isBundled {
+                manualSections
             }
 
             Section {
-                Stepper("每天最多 \(draft.dailyCap) 次", value: binding(\.dailyCap), in: 1...200)
-                LabeledContent("今天", value: "\(family.today.calls) 次")
-                LabeledContent("最近 30 天估算", value: String(format: "约 $%.2f", family.monthCost))
-                HStack {
-                    Text("价格（美元 / 百万 token）")
-                    Spacer()
-                    TextField("输入", value: binding(\.inputPrice), format: .number)
-                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 56)
-                    Text("/")
-                    TextField("输出", value: binding(\.outputPrice), format: .number)
-                        .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 56)
-                }
-                .font(.subheadline)
+                LabeledContent("今天", value: "\(family.today.calls) / \(draft.dailyCap) 次")
+                LabeledContent("最近 30 天估算", value: money(family.monthCost))
             } header: {
-                Text("用量与花费")
+                Text("用量")
             } footer: {
-                Text("到了每天的上限就改用规则，第二天恢复。花费按模型返回的 token 数和上面的价格估算，以模型服务的账单为准。")
+                Text("每天最多 \(draft.dailyCap) 次，到了就改用规则，第二天恢复。花费按模型返回的 token 数估算，以服务商的账单为准。")
             }
 
             if !family.usage.isEmpty {
                 Section("最近的用量") {
                     ForEach(family.usage.suffix(14).reversed(), id: \.day) { day in
                         LabeledContent(day.day) {
-                            Text("\(day.calls) 次 · \(day.inputTokens + day.outputTokens) token · "
-                                 + String(format: "$%.3f", day.cost(inputPrice: draft.inputPrice, outputPrice: draft.outputPrice)))
+                            Text("\(day.calls) 次 · \(day.inputTokens + day.outputTokens) token · " + money(day.spent ?? 0))
                                 .font(.footnote.monospacedDigit())
                         }
                     }
@@ -114,8 +82,74 @@ struct FamilyAISettingsView: View {
         }
         .navigationTitle("AI 设置")
         .onAppear { draft = family.settings }
-        .confirmationDialog("删除这台手机上的模型密钥？", isPresented: $confirmRemoveKey, titleVisibility: .visible) {
-            Button("删除", role: .destructive) { family.setKey(nil) }
+        .confirmationDialog("删除这台手机上的模型密钥？", isPresented: $confirmRemoveKeys, titleVisibility: .visible) {
+            Button("删除", role: .destructive) {
+                family.setKey(nil, slot: .text)
+                family.setKey(nil, slot: .vision)
+            }
+        }
+    }
+
+    /// 没有内置时：手动填两条路线。
+    @ViewBuilder
+    private var manualSections: some View {
+        Section {
+            routeFields(\.text)
+            TextField("附加参数（JSON），例如 {\"enable_thinking\": false}", text: binding(\.text.extraJSON))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .font(.footnote.monospaced())
+            keyField(family.hasKey, input: $textKeyInput, slot: .text)
+        } header: {
+            Text("文字模型")
+        } footer: {
+            Text("兼容 OpenAI 格式的 Chat Completions 接口。用不思考的模式，回答才快。")
+        }
+
+        Section {
+            routeFields(\.vision)
+            keyField(family.hasOwnVisionKey, input: $visionKeyInput, slot: .vision)
+        } header: {
+            Text("拍照识别模型")
+        } footer: {
+            Text("要能看图。和文字模型是同一家服务商时，密钥可以不填，沿用上面的。")
+        }
+
+        Section {
+            Stepper("每天最多 \(draft.dailyCap) 次", value: binding(\.dailyCap), in: 1...200)
+            Toggle("要求按 JSON Schema 输出", isOn: binding(\.strictSchema))
+            if family.hasKey {
+                Button("删除这台手机上的密钥", role: .destructive) { confirmRemoveKeys = true }
+            }
+        } footer: {
+            Text("密钥只存在这台手机的钥匙串里，不会导出、不会上传。")
+        }
+    }
+
+    @ViewBuilder
+    private func routeFields(_ route: WritableKeyPath<ModelSettings, ModelRoute>) -> some View {
+        TextField("接口地址", text: binding(route.appending(path: \.baseURL)))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .keyboardType(.URL)
+        TextField("模型", text: binding(route.appending(path: \.model)))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+    }
+
+    @ViewBuilder
+    private func keyField(_ saved: Bool, input: Binding<String>, slot: ModelKeyStore.Slot) -> some View {
+        if saved {
+            LabeledContent("密钥", value: "已保存")
+        } else {
+            SecureField("粘贴 API 密钥", text: input)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("保存密钥") {
+                family.setKey(input.wrappedValue, slot: slot)
+                input.wrappedValue = ""
+            }
+            .disabled(input.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
     }
 
@@ -123,7 +157,11 @@ struct FamilyAISettingsView: View {
         if !draft.enabled { return "已关闭" }
         if !family.hasKey { return "还没有密钥" }
         if family.reachedCap { return "今天的次数用完了" }
-        return "可用"
+        return family.isBundled ? "可用（已内置）" : "可用"
+    }
+
+    private func money(_ value: Double) -> String {
+        draft.currency + String(format: "%.3f", value)
     }
 
     /// 改动即时保存。
@@ -133,6 +171,7 @@ struct FamilyAISettingsView: View {
             set: { value in
                 draft[keyPath: keyPath] = value
                 family.update(draft)
+                draft = family.settings
             }
         )
     }
