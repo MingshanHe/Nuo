@@ -149,7 +149,7 @@ cp deploy/global.env.example deploy/.env
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
-对外提供服务时前面要放一层 HTTPS 反向代理。国内版用 `deploy/cn.env.example`，部署在境内。
+对外提供服务时前面要放一层 HTTPS 反向代理。国内版用 `deploy/cn.env.example`，部署在境内。个人在国内云服务器上自用的完整步骤见 [`deploy/cn/README.md`](../deploy/cn/README.md)。放在海外的电脑上、经 Cloudflare Tunnel 给中国大陆用的步骤见 [`deploy/lab/README.md`](../deploy/lab/README.md)。
 
 ### Cloud Run
 

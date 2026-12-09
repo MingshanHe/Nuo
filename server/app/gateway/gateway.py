@@ -125,7 +125,7 @@ class Gateway:
                 # 告警规则按这条日志触发。
                 log.error("NUO_BUDGET_EXCEEDED 今天的模型费用到了上限 %.2f 美元，所有人改用规则版本。", budget)
             raise BudgetExceeded()
-        limit = self.settings.daily_limits.get(user.plan, self.settings.daily_limits.get("free", 0))
+        limit = self.settings.daily_limits.get(user.tier, self.settings.daily_limits.get("free", 0))
         day = _utc_day()
         row = db.get(m.UsageDay, (user.id, day))
         if row is None:
@@ -155,7 +155,7 @@ class Gateway:
 
         注意：每次调用都会提交 db（写入用量记录），调用前不要留着不想提交的改动。
         """
-        plan = user.plan if user is not None else "free"
+        plan = user.tier if user is not None else "free"
         route = self.route(db, task, plan)
         if route is None or not route.enabled:
             raise TaskUnavailable(task)

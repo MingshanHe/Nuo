@@ -30,12 +30,17 @@ class Features(s.ApiModel):
     weekly_review: bool
     # 可以用 Google 地图找店（服务端配置了密钥）。为假时只能用苹果地图。
     google_places: bool = False
+    # 可以订阅（服务端能验证 App Store 的购买凭证）。
+    subscriptions: bool = False
 
 
 class ConfigResponse(s.ApiModel):
     region: str
     plan: str
     features: Features
+    # 订阅有效时为真，到期时间在 paid_until。plan 仍是账户类型（guest 或 free）。
+    subscribed: bool = False
+    paid_until: s.Timestamp | None = None
     # 每天可以发起的模型请求数，和今天已经用掉的。
     daily_limit: int
     used_today: int
@@ -55,6 +60,8 @@ def config(state: State, db: Db, user: OptionalUser) -> ConfigResponse:
     """App 启动时取：区域、功能开关、限额。"""
     settings, gateway = state.settings, state.gateway
     plan = user.plan if user is not None else "guest"
+    # 功能和限额按套餐算：订阅中的账户是 paid。
+    tier = user.tier if user is not None else "guest"
     providers = ["email"] if state.email is not None else []
     if settings.apple_audiences:
         providers.insert(0, "apple")
@@ -72,13 +79,15 @@ def config(state: State, db: Db, user: OptionalUser) -> ConfigResponse:
     return ConfigResponse(
         region=settings.region, plan=plan,
         features=Features(
-            decide=gateway.available(db, TASK_DECIDE, plan),
-            cook_qa=gateway.available(db, TASK_COOK_QA, plan),
-            photo=gateway.available(db, TASK_VISION_FOOD, plan),
-            weekly_review=gateway.available(db, TASK_WEEKLY_REVIEW, plan),
+            decide=gateway.available(db, TASK_DECIDE, tier),
+            cook_qa=gateway.available(db, TASK_COOK_QA, tier),
+            photo=gateway.available(db, TASK_VISION_FOOD, tier),
+            weekly_review=gateway.available(db, TASK_WEEKLY_REVIEW, tier),
             google_places=state.places is not None,
+            subscriptions=state.purchases is not None,
         ),
-        daily_limit=settings.daily_limits.get(plan, 0), used_today=used, auth_providers=providers,
+        subscribed=tier == "paid", paid_until=user.paid_until if tier == "paid" else None,
+        daily_limit=settings.daily_limits.get(tier, 0), used_today=used, auth_providers=providers,
         consent_version=CONSENT_VERSION, health_consent_item=CONSENT_HEALTH, demo_models=demo > 0,
         min_app_version=settings.min_app_version.strip() or None, app_store_url=settings.app_store_url.strip() or None,
     )

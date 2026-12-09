@@ -50,10 +50,19 @@ class User(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     region: Mapped[str] = mapped_column(String(16))
-    # guest、free、paid
+    # 账户类型：guest 或 free。是否付费看 paid_until，不改这一栏（游客也可以订阅）。
     plan: Mapped[str] = mapped_column(String(16), default="free")
     # 同步用的变更序号：这个用户的任何一条记录变了就加一。
     rev: Mapped[int] = mapped_column(Integer, default=0)
+    # 订阅的到期时间，由 subscriptions 表算出来。为空或已过期表示没有订阅。
+    paid_until: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+    @property
+    def tier(self) -> str:
+        """用模型时按哪个套餐算：订阅有效时是 paid，否则是账户类型。"""
+        if self.paid_until is not None and self.paid_until > utcnow():
+            return "paid"
+        return self.plan
 
 
 class Identity(Base):
@@ -315,6 +324,21 @@ class PlaceReport(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
 
 
+class Subscription(Base):
+    """App Store 的自动续期订阅。一个订阅（原始交易编号）只属于一个账户，恢复购买时转到当前账户。"""
+
+    __tablename__ = "subscriptions"
+
+    original_transaction_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    product_id: Mapped[str] = mapped_column(String(128))
+    # Sandbox 或 Production
+    environment: Mapped[str] = mapped_column(String(16))
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
 SYNCED_TABLES = (MealLog, WaterLog, WeightLog, StateLog, Recommendation, Feedback, Consent)
 USER_TABLES = (*SYNCED_TABLES, MealItem, Profile, UsageDay, ActivityDay, PlaceRating, PlaceReport,
-               RefreshToken, Identity)
+               Subscription, RefreshToken, Identity)

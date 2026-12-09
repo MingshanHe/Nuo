@@ -15,6 +15,7 @@ from app.db.session import Database
 from app.gateway.gateway import Gateway
 from app.providers.apple_tokens import AppleTokenClient
 from app.providers.email import EmailSender
+from app.providers.app_store import PurchaseVerifier
 from app.providers.google_places import PlacesClient
 from app.providers.identity import IdentityVerifier
 from app.rules.catalog import Catalog
@@ -34,6 +35,8 @@ class AppState:
     apple_tokens: AppleTokenClient | None = None
     # 为空表示没有配置 Google 地图的密钥，只能用苹果地图找店。
     places: PlacesClient | None = None
+    # 为空表示不开放订阅（没有配置包名）。
+    purchases: PurchaseVerifier | None = None
     activity: ActivityTracker = field(default_factory=ActivityTracker)
 
 

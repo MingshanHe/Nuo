@@ -42,6 +42,9 @@ def make_settings(tmp_path, name: str = "nuo", **overrides) -> Settings:
         admin_token=ADMIN["X-Admin-Token"],
         apple_audiences=["app.nuo.tests"],
         google_audiences=["google-client-for-tests"],
+        # 测试按上架前的限额写的；订阅相关的测试自己设限额。
+        daily_limits={"guest": 5, "free": 20, "paid": 200},
+        iap_products=["app.nuo.tests.pro.monthly"],
     )
     values.update(overrides)
     return Settings(_env_file=None, **values)
@@ -51,12 +54,12 @@ def make_settings(tmp_path, name: str = "nuo", **overrides) -> Settings:
 def make_client(tmp_path):
     opened: list[TestClient] = []
 
-    def make(apple_tokens=None, places=None, **overrides) -> TestClient:
+    def make(apple_tokens=None, places=None, purchases=None, **overrides) -> TestClient:
         settings = make_settings(tmp_path, f"nuo-{len(opened)}", **overrides)
         email = FakeEmail()
         app = create_app(settings, adapters={"mock": MockAdapter()}, apple=FakeVerifier("apple"),
                          google=FakeVerifier("google"), email=email, apple_tokens=apple_tokens,
-                         places=places)
+                         places=places, purchases=purchases)
         client = TestClient(app)
         client.__enter__()
         client.email = email

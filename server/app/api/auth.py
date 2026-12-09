@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app import activity, auth, records
 from app import schemas as s
+from app.api import subscriptions
 from app.api.deps import CurrentUser, Db, OptionalUser, State
 from app.db import models as m
 from app.providers.identity import IdentityError
@@ -73,6 +74,8 @@ def _finish_login(state: State, db: Db, provider: str, subject: str, email: str 
     user = auth.sign_in(db, state.settings, provider, subject, email)
     if guest is not None and guest.plan == "guest" and guest.id != user.id:
         # 游客期间的数据都在手机里，登录后由 App 上传到账户；云端的游客数据不再需要。
+        # 游客期间买的订阅转到账户上。
+        subscriptions.transfer(db, guest.id, user.id)
         records.delete_user(db, guest.id)
     pair = auth.issue_tokens(db, state.settings, user)
     db.commit()

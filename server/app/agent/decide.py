@@ -72,7 +72,7 @@ def run_decide(
     engine = recommend.ENGINE_RULES
     ai_generated = False
 
-    if allowed and use_model and gateway.available(db, TASK_DECIDE, user.plan):
+    if allowed and use_model and gateway.available(db, TASK_DECIDE, user.tier):
         tool_ctx = ToolContext(db=db, user=user, catalog=catalog, decide=ctx, tz_offset_minutes=tz_offset_minutes)
         tools = read_tools(tool_ctx)
         prompt = _request_text(ctx, reroll_reason)

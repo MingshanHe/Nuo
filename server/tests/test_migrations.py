@@ -37,7 +37,7 @@ def test_upgraded_schema_matches_the_models(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path}/migrated.db")
     migrate.upgrade(engine)
     assert describe(engine) == from_models(tmp_path)
-    assert migrate.current(engine) == "0003"
+    assert migrate.current(engine) == "0004"
 
 
 def test_baseline_matches_the_schema_before_versioning(tmp_path):
@@ -50,6 +50,8 @@ def test_baseline_matches_the_schema_before_versioning(tmp_path):
     del expected["activity_days"], expected["rate_buckets"]
     # 以及 0003 的。
     del expected["place_ratings"], expected["place_reports"]
+    # 以及 0004 的。
+    del expected["subscriptions"], expected["users"]["columns"]["paid_until"]
     del expected["identities"]["columns"]["apple_refresh_token"]
     assert describe(engine) == expected
 
@@ -66,7 +68,7 @@ def test_a_database_without_versions_is_stamped_and_upgraded(tmp_path):
     assert migrate.current(engine) is None
 
     migrate.upgrade(engine)
-    assert migrate.current(engine) == "0003"
+    assert migrate.current(engine) == "0004"
     assert describe(engine) == from_models(tmp_path)
     with engine.connect() as connection:
         enabled = dict(connection.execute(text(
@@ -76,7 +78,7 @@ def test_a_database_without_versions_is_stamped_and_upgraded(tmp_path):
 
     # 再启动一次什么都不变。
     migrate.upgrade(engine)
-    assert migrate.current(engine) == "0003"
+    assert migrate.current(engine) == "0004"
 
 
 def test_downgrade_to_the_baseline_works(tmp_path):

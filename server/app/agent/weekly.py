@@ -49,7 +49,7 @@ def run_weekly(gateway: Gateway, db: Session, user: m.User, profile: s.Profile, 
                tz_offset_minutes: int, hide_calories: bool, catalog: Catalog) -> WeeklyOutcome:
     facts = rule_sentences(db, user.id, profile, today, tz_offset_minutes, hide_calories, catalog)
     fallback = WeeklyOutcome(facts, "rules", False)
-    if len(facts) < 2 or not gateway.available(db, TASK_WEEKLY_REVIEW, user.plan):
+    if len(facts) < 2 or not gateway.available(db, TASK_WEEKLY_REVIEW, user.tier):
         return fallback
     try:
         result = run_agent(gateway, db, task=TASK_WEEKLY_REVIEW, user=user, system=prompts.WEEKLY_REVIEW,

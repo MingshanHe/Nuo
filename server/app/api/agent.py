@@ -146,7 +146,7 @@ def decide(body: DecideRequest, user: CurrentUser, db: Db, state: State,
     请求头带 Accept: application/json 时一次返回全部。
     """
     # 模型请求次数用完时不报错，改由规则给出方案。
-    use_model = state.gateway.available(db, TASK_DECIDE, user.plan)
+    use_model = state.gateway.available(db, TASK_DECIDE, user.tier)
     limited = False
     if use_model:
         try:
@@ -180,7 +180,7 @@ def cook_ask(body: CookAskRequest, user: CurrentUser, db: Db, state: State) -> C
     recipe = state.catalog.recipe(body.recipe_id)
     if recipe is None:
         raise HTTPException(404, "没有这道食谱")
-    if not state.gateway.available(db, TASK_COOK_QA, user.plan):
+    if not state.gateway.available(db, TASK_COOK_QA, user.tier):
         raise TaskUnavailable(TASK_COOK_QA)
     state.gateway.charge(db, user)
     outcome = run_cook_qa(state.gateway, db, user, recipe, min(body.step_index, max(len(recipe.steps) - 1, 0)),
@@ -227,7 +227,7 @@ def eat_out_reasons(body: EatOutRequest, user: CurrentUser, db: Db, state: State
             places.append(EatOutPlace(item.key, item.cuisine, item.distance_meters, dishes))
     if not places:
         return EatOutResponse(reasons={}, engine="rules", ai_generated=False)
-    if not state.gateway.available(db, TASK_DECIDE, user.plan):
+    if not state.gateway.available(db, TASK_DECIDE, user.tier):
         raise TaskUnavailable(TASK_DECIDE)
     state.gateway.charge(db, user)
     now = datetime.now(timezone.utc)
@@ -257,7 +257,7 @@ def meal_photo(user: CurrentUser, db: Db, state: State, photo: Annotated[UploadF
     media_type = detect_image(data)
     if media_type is None:
         raise HTTPException(415, "只接受 JPEG、PNG 或 WebP 图片")
-    if not state.gateway.available(db, TASK_VISION_FOOD, user.plan):
+    if not state.gateway.available(db, TASK_VISION_FOOD, user.tier):
         raise TaskUnavailable(TASK_VISION_FOOD)
     state.gateway.charge(db, user)
     return run_photo(state.gateway, db, user, ImagePart(media_type=media_type, data=data),
@@ -279,7 +279,7 @@ def weekly(user: CurrentUser, db: Db, state: State, tz: TzOffset = 0,
     today = local_day(datetime.now(timezone.utc), tz)
     profile = records.load_profile(db, user.id)
     try:
-        if state.gateway.available(db, TASK_WEEKLY_REVIEW, user.plan):
+        if state.gateway.available(db, TASK_WEEKLY_REVIEW, user.tier):
             state.gateway.charge(db, user)
         outcome = run_weekly(state.gateway, db, user, profile, today, tz, hide_calories, state.catalog)
     except QuotaExceeded:

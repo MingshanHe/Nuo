@@ -39,8 +39,8 @@ class Settings(BaseSettings):
     # 后台接口的令牌。留空时后台接口不开放。
     admin_token: str = ""
 
-    # 每个账户每天可以发起的模型请求数，所有任务合并计数。
-    daily_limits: dict[str, int] = {"guest": 5, "free": 20, "paid": 200}
+    # 每个账户每天可以发起的模型请求数，所有任务合并计数。paid 是订阅中的账户。
+    daily_limits: dict[str, int] = {"guest": 1, "free": 1, "paid": 50}
     # 全体用户每天（UTC）的模型费用上限，美元。到了之后所有人改用规则版本，直到第二天。0 表示不设上限。
     daily_budget_usd: float = 0
     # 同一个网络地址每小时最多新建多少个游客账号。0 表示不限。
@@ -65,6 +65,15 @@ class Settings(BaseSettings):
     place_reports_per_user_day: int = 20
     # 一家店有这么多个 Apple 登录用户评过分，才公开平均分。
     place_rating_min_count: int = 5
+
+    # App Store 订阅。包名留空时用 apple_audiences 的第一个；两者都没有时不开放订阅。
+    iap_bundle_id: str = ""
+    # App 在 App Store Connect 里的 Apple ID（一串数字）。正式上架后的购买要核对它；留空时只接受沙盒购买。
+    apple_app_id: int = 0
+    # 可以订阅的商品编号。
+    iap_products: list[str] = ["app.nutritionagent.global.pro.monthly", "app.nutritionagent.global.pro.yearly"]
+    # 验证凭证时联网查询 Apple 证书的吊销状态。
+    iap_online_checks: bool = True
 
     # 没有配置任何模型密钥时，用内置的演示模型跑通流程。生产环境应关闭。
     allow_mock_models: bool = True
