@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       edition:
-        description: 打哪个版本。store 是上架的国际版；family 是给家人测试的版本（包名 app.nutritionagent.cn，不连后端）。
+        description: 打哪个版本。store 是上架的国际版；family 是给家人测试的版本（不连后端），也传到同一个 Nuo App 下，只分给指定的测试组。
         type: choice
         options:
           - store
@@ -26,8 +26,9 @@ concurrency:
 
 env:
   # 包名要和 developer.apple.com 上注册的、App Store Connect 里建的 App 一致。
-  # store：国际版。family：家用测试版，用国内版的目标和配置（CN.xcconfig）。
-  BUNDLE_ID: ${{ inputs.edition == 'family' && 'app.nutritionagent.cn' || 'app.nutritionagent.global' }}
+  # store：国际版。family：家用测试版，用国内版的目标和配置（CN.xcconfig），
+  # 但包名换成国际版的，传到同一个 App 记录下；在 TestFlight 里只把它分给家人那一组，不要拿它提交审核。
+  BUNDLE_ID: app.nutritionagent.global
   APP_TARGET: ${{ inputs.edition == 'family' && 'NutritionAgentCN' || 'NutritionAgentGlobal' }}
   SCHEME: ${{ inputs.edition == 'family' && 'CN' || 'Global' }}
   # 构建号每次都要比上一次大。

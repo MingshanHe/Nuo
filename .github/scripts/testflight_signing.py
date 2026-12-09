@@ -282,6 +282,8 @@ def prepare() -> None:
         "CODE_SIGN_IDENTITY": "Apple Distribution",
         "PROVISIONING_PROFILE_SPECIFIER": profile_name,
         "CURRENT_PROJECT_VERSION": build,
+        # 签名用的包名为准：家用版用国内版的目标，但传到国际版的 App 记录下。
+        "PRODUCT_BUNDLE_IDENTIFIER": identifier,
     }
     if api_host:
         settings["API_HOST"] = api_host
