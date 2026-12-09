@@ -38,13 +38,13 @@ final class FamilyAI {
         self.bundled = bundled
         let saved = defaults.data(forKey: Self.settingsKey)
             .flatMap { try? JSONDecoder().decode(ModelSettings.self, from: $0) }
+        var initial = saved ?? ModelSettings()
         if let bundled {
             // 内置的设置为准，只保留这台手机上的开关。
-            settings = bundled.settings
-            settings.enabled = saved?.enabled ?? bundled.settings.enabled
-        } else {
-            settings = saved ?? ModelSettings()
+            initial = bundled.settings
+            initial.enabled = saved?.enabled ?? bundled.settings.enabled
         }
+        settings = initial
         usage = defaults.data(forKey: Self.usageKey)
             .flatMap { try? JSONDecoder().decode([AIUsageDay].self, from: $0) } ?? []
         hasKey = false
