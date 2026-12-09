@@ -3,7 +3,6 @@
 找店的结果不落库，位置不写日志；评分只存店铺编号、星级和标签。
 """
 import logging
-import re
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -17,6 +16,7 @@ from app.activity import allow, remaining
 from app.api.deps import CurrentUser, Db, State, require_admin
 from app.db import models as m
 from app.providers.google_places import PlacesError, PlacesQuotaExceeded
+from app.rules.dish_guide import get_guide
 
 router = APIRouter()
 admin_router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
@@ -65,7 +65,9 @@ class NearbyResponse(s.ApiModel):
 
 
 def _valid_types(types: list[str]) -> list[str]:
-    return [t for t in dict.fromkeys(types) if re.fullmatch(r"[a-z_]{2,48}", t)]
+    """只转发点菜指南里用到的类型：Google 不认识的类型会让整个请求失败。"""
+    allowed = get_guide().google_types
+    return [t for t in dict.fromkeys(types) if t in allowed]
 
 
 @router.post("/places/nearby", response_model=NearbyResponse)

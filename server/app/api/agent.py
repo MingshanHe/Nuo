@@ -17,6 +17,7 @@ from app import records
 from app import schemas as s
 from app.agent.cook import run_cook_qa
 from app.agent.decide import DecideOutcome, run_decide
+from app.agent.eatout import EatOutPlace, run_eat_out
 from app.agent.vision import PhotoDraft, detect_image, run_photo
 from app.agent.weekly import WeeklyOutcome, rule_sentences, run_weekly
 from app.api.deps import AppState, CurrentUser, Db, State, TzOffset
@@ -24,6 +25,7 @@ from app.config import TASK_COOK_QA, TASK_DECIDE, TASK_VISION_FOOD, TASK_WEEKLY_
 from app.db import models as m
 from app.gateway.types import ImagePart, QuotaExceeded, TaskUnavailable
 from app.rules import recommend
+from app.rules.dish_guide import get_guide
 from app.rules.summary import local_day, local_hour
 
 router = APIRouter()
@@ -184,6 +186,59 @@ def cook_ask(body: CookAskRequest, user: CurrentUser, db: Db, state: State) -> C
     outcome = run_cook_qa(state.gateway, db, user, recipe, min(body.step_index, max(len(recipe.steps) - 1, 0)),
                           body.servings, body.question.strip(), records.load_profile(db, user.id), state.catalog)
     return CookAskResponse(answer=outcome.answer, engine=outcome.engine, ai_generated=outcome.ai_generated)
+
+
+# ---------- 出去吃 ----------
+
+class EatOutPlaceBody(s.ApiModel):
+    # App 自己起的编号，例如 p1。不传店名和坐标。
+    key: str = Field(min_length=1, max_length=16, pattern=r"^[A-Za-z0-9_-]+$")
+    cuisine: str = Field(max_length=32)
+    distance_meters: int = Field(ge=0, le=50_000)
+    dish_ids: list[str] = Field(min_length=1, max_length=4)
+
+
+class EatOutRequest(s.ApiModel):
+    meal_type: s.MealType | None = None
+    places: list[EatOutPlaceBody] = Field(min_length=1, max_length=6)
+    tz_offset_minutes: int = Field(default=0, ge=-720, le=840)
+
+
+class EatOutResponse(s.ApiModel):
+    # key → 理由。没有通过复核的店不在里面，App 用自己按规则写的理由。
+    reasons: dict[str, str]
+    engine: str
+    ai_generated: bool
+
+
+@router.post("/eatout/reasons")
+def eat_out_reasons(body: EatOutRequest, user: CurrentUser, db: Db, state: State) -> EatOutResponse:
+    """出去吃：给 App 选好的店各写一句理由。菜式先按用户的忌口复查一遍。"""
+    guide = get_guide()
+    profile = records.load_profile(db, user.id)
+    places = []
+    for item in body.places:
+        if item.cuisine not in guide.cuisines:
+            continue
+        dishes = [d for dish_id in dict.fromkeys(item.dish_ids)
+                  if (d := guide.dish(dish_id)) is not None and d.cuisine == item.cuisine
+                  and guide.allows(d, profile.constraints, state.catalog)]
+        if dishes:
+            places.append(EatOutPlace(item.key, item.cuisine, item.distance_meters, dishes))
+    if not places:
+        return EatOutResponse(reasons={}, engine="rules", ai_generated=False)
+    if not state.gateway.available(db, TASK_DECIDE, user.plan):
+        raise TaskUnavailable(TASK_DECIDE)
+    state.gateway.charge(db, user)
+    now = datetime.now(timezone.utc)
+    tz = body.tz_offset_minutes
+    day = local_day(now, tz)
+    outcome = run_eat_out(state.gateway, db, user, places, profile,
+                          body.meal_type or suggested_meal_type(local_hour(now, tz)),
+                          records.day_summaries(db, user.id, day, day, tz)[0].intake, state.catalog, guide)
+    if outcome.rejected:
+        log.info("eatout 校验拦下 %d 项", outcome.rejected)
+    return EatOutResponse(reasons=outcome.reasons, engine=outcome.engine, ai_generated=bool(outcome.reasons))
 
 
 # ---------- 拍照识别 ----------

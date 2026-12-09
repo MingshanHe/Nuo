@@ -9,7 +9,8 @@ def test_health_and_config_need_no_login(client):
     assert config["authProviders"] == ["apple", "email", "google", "guest"]
     # 测试环境用的是内置的演示模型，接口要如实说明。
     assert config["demoModels"] is True
-    assert config["features"] == {"decide": True, "cookQA": True, "photo": True, "weeklyReview": True}
+    assert config["features"] == {"decide": True, "cookQA": True, "photo": True, "weeklyReview": True,
+                                  "googlePlaces": False}
     assert config["healthConsentItem"] == "health_data"
 
 

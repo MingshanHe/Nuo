@@ -8,7 +8,7 @@ from app.db import models as m
 from app.providers.google_places import (FIELDS, GooglePlacesClient, Place, PlacesError, PlacesQuotaExceeded,
                                          google_places_client, parse_place)
 
-from .conftest import ADMIN, apple, guest
+from .conftest import ADMIN, apple, bearer, guest
 
 RAW = {
     "id": "ChIJ-test-place-1",
@@ -37,7 +37,7 @@ class FakePlaces:
 
 def search(client, headers, **extra):
     body = {"latitude": 1.300123, "longitude": 103.855432, "radiusMeters": 800,
-            "includedTypes": ["chinese_restaurant", "Bad Type", "chinese_restaurant"], **extra}
+            "includedTypes": ["chinese_restaurant", "Bad Type", "sichuan_restaurant", "chinese_restaurant"], **extra}
     return client.post("/places/nearby", json=body, headers=headers)
 
 
@@ -149,7 +149,7 @@ def test_average_needs_five_signed_in_users_and_ignores_guests(client):
     viewer = guest(client, "device-0000-0000-0099")
     for n in range(6):
         rate(client, guest(client, f"device-0000-0000-00{n:02d}"), stars=1)
-    signed = [apple(client, f"apple-user-{n}") for n in range(5)]
+    signed = [bearer(apple(client, f"apple-user-{n}")) for n in range(5)]
     for n, headers in enumerate(signed[:4]):
         rate(client, headers, stars=5, tags=["healthyOptions"] if n % 2 else [])
     assert lookup(client, viewer, ["apple-place-1"]) == {}
@@ -168,7 +168,7 @@ def test_average_needs_five_signed_in_users_and_ignores_guests(client):
     assert lookup(client, signed[0], ["apple-place-1"])["apple-place-1"]["mine"]["stars"] == 5
 
     # 删除账户后它的评分消失，平均分随之重算。
-    rate(client, apple(client, "apple-user-9"), stars=1)
+    rate(client, bearer(apple(client, "apple-user-9")), stars=1)
     assert lookup(client, viewer, ["apple-place-1"])["apple-place-1"]["community"]["count"] == 5
     assert client.delete("/account", headers=signed[1]).status_code == 204
     assert lookup(client, viewer, ["apple-place-1"]) == {}

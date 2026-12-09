@@ -8,6 +8,7 @@
   badjson      输出不是 JSON（检验重试）
 """
 import json
+import re
 
 from app.config import TASK_COOK_QA, TASK_DECIDE, TASK_VISION_FOOD, TASK_WEEKLY_REVIEW
 from app.gateway.types import ModelError, ModelRequest, ModelResponse, ToolCall
@@ -38,6 +39,8 @@ class MockAdapter:
             raise ModelError("http_500", "演示模型：故意出错")
         if request.model == "badjson":
             return self._reply(request, "这不是 JSON")
+        if request.task == TASK_DECIDE and "出去吃" in request.system:
+            return self._eat_out(request)
         if request.task == TASK_DECIDE:
             return self._decide(request)
         if request.task == TASK_VISION_FOOD:
@@ -57,6 +60,17 @@ class MockAdapter:
     def _reply(self, request: ModelRequest, text: str, calls: list[ToolCall] | None = None) -> ModelResponse:
         return ModelResponse(text=text, tool_calls=calls or [], input_tokens=_estimate_tokens(request),
                              output_tokens=max(1, len(text) // 2))
+
+    def _eat_out(self, request: ModelRequest) -> ModelResponse:
+        keys = re.findall(r"key=([A-Za-z0-9_-]+)：", request.messages[-1].text)
+        if request.model == "adversarial":
+            # 提到忌口的东西、别家的菜、不存在的店，服务端必须拦下来。
+            bad = ["配一份花生碎更香", "也可以点一份麻辣香锅（干锅）", "这一句写得太长了" * 10]
+            reasons = [{"key": key, "reason": bad[n % len(bad)]} for n, key in enumerate(keys)]
+            reasons.append({"key": "nope", "reason": "这家店并不存在"})
+        else:
+            reasons = [{"key": key, "reason": "（演示）这几样蛋白质够、油不多"} for key in keys]
+        return self._reply(request, json.dumps({"reasons": reasons}, ensure_ascii=False))
 
     def _decide(self, request: ModelRequest) -> ModelResponse:
         results = [r for m in request.messages if m.role == "tool" for r in m.tool_results]
