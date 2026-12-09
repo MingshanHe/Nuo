@@ -55,6 +55,17 @@ class Settings(BaseSettings):
     # 配置后，登录时用授权码换取刷新令牌，删除账户时向 Apple 撤销授权。没有配置时跳过这两步。
     apple_signin: dict[str, str] = {}
 
+    # Google 地图找店（Places API）的密钥，只放在服务端。留空时只能用苹果地图。
+    google_maps_key: str = ""
+    # 每个账户每天、全体用户每天最多用 Google 找几次店。超过时 App 改用苹果地图。
+    google_places_per_user_day: int = 3
+    google_places_per_day: int = 100
+    # 每个账户每天最多给几家店评分（修改已有的评分不算）、举报几次。
+    place_ratings_per_user_day: int = 20
+    place_reports_per_user_day: int = 20
+    # 一家店有这么多个 Apple 登录用户评过分，才公开平均分。
+    place_rating_min_count: int = 5
+
     # 没有配置任何模型密钥时，用内置的演示模型跑通流程。生产环境应关闭。
     allow_mock_models: bool = True
     # 兼容 OpenAI 接口的平台，例如 {"deepseek": {"base_url": "...", "api_key_env": "DEEPSEEK_API_KEY"}}

@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from app.api import agent as agent_api
 from app.api import auth as auth_api
 from app.api import data as data_api
+from app.api import places as places_api
 from app.api import system as system_api
 from app.api.deps import AppState
 from app.config import Settings, get_settings
@@ -20,6 +21,7 @@ from app.gateway.gateway import Gateway, seed_routes
 from app.gateway.types import Adapter, BudgetExceeded, ModelError, QuotaExceeded, TaskUnavailable
 from app.providers.apple_tokens import AppleTokenClient, apple_token_client
 from app.providers.email import EmailSender, default_email_sender
+from app.providers.google_places import PlacesClient, google_places_client
 from app.providers.identity import IdentityVerifier, apple_verifier, google_verifier
 from app.rules.catalog import get_catalog
 
@@ -34,6 +36,7 @@ def create_app(
     google: IdentityVerifier | None = None,
     email: EmailSender | None = None,
     apple_tokens: AppleTokenClient | None = None,
+    places: PlacesClient | None = None,
 ) -> FastAPI:
     """组装应用。测试时可以换掉模型、身份验证和发信。"""
     settings = settings or get_settings()
@@ -48,6 +51,7 @@ def create_app(
         google=google or google_verifier(settings.google_audiences),
         email=email if email is not None else default_email_sender(settings),
         apple_tokens=apple_tokens or apple_token_client(settings.apple_signin, settings.apple_audiences),
+        places=places or google_places_client(settings.google_maps_key, settings.region),
     )
 
     @asynccontextmanager
@@ -86,7 +90,9 @@ def create_app(
     app.include_router(auth_api.router)
     app.include_router(data_api.router)
     app.include_router(agent_api.router)
+    app.include_router(places_api.router)
     app.include_router(system_api.admin)
+    app.include_router(places_api.admin_router)
     return app
 
 

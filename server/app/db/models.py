@@ -283,5 +283,38 @@ class RateBucket(Base):
     hits: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class PlaceRating(Base):
+    """用户给一家店的评分。按地图条款只存店铺编号，不存店名和坐标。"""
+
+    __tablename__ = "place_ratings"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # apple 或 google。两家的店铺编号不通用，评分分开算。
+    source: Mapped[str] = mapped_column(String(16), primary_key=True)
+    place_id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    stars: Mapped[int] = mapped_column(Integer)
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    # 后台作废了这个账户的评分时为真：不再计入平均分，本人仍然看得到。
+    voided: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    __table_args__ = (Index("ix_place_ratings_place", "source", "place_id"),)
+
+
+class PlaceReport(Base):
+    """“这家店的信息有问题”的举报。"""
+
+    __tablename__ = "place_reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(16))
+    place_id: Mapped[str] = mapped_column(String(255))
+    reason: Mapped[str] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
 SYNCED_TABLES = (MealLog, WaterLog, WeightLog, StateLog, Recommendation, Feedback, Consent)
-USER_TABLES = (*SYNCED_TABLES, MealItem, Profile, UsageDay, ActivityDay, RefreshToken, Identity)
+USER_TABLES = (*SYNCED_TABLES, MealItem, Profile, UsageDay, ActivityDay, PlaceRating, PlaceReport,
+               RefreshToken, Identity)

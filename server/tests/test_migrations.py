@@ -37,7 +37,7 @@ def test_upgraded_schema_matches_the_models(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path}/migrated.db")
     migrate.upgrade(engine)
     assert describe(engine) == from_models(tmp_path)
-    assert migrate.current(engine) == "0002"
+    assert migrate.current(engine) == "0003"
 
 
 def test_baseline_matches_the_schema_before_versioning(tmp_path):
@@ -48,6 +48,8 @@ def test_baseline_matches_the_schema_before_versioning(tmp_path):
     expected = from_models(tmp_path)
     # 去掉 0002 加的东西。
     del expected["activity_days"], expected["rate_buckets"]
+    # 以及 0003 的。
+    del expected["place_ratings"], expected["place_reports"]
     del expected["identities"]["columns"]["apple_refresh_token"]
     assert describe(engine) == expected
 
@@ -64,7 +66,7 @@ def test_a_database_without_versions_is_stamped_and_upgraded(tmp_path):
     assert migrate.current(engine) is None
 
     migrate.upgrade(engine)
-    assert migrate.current(engine) == "0002"
+    assert migrate.current(engine) == "0003"
     assert describe(engine) == from_models(tmp_path)
     with engine.connect() as connection:
         enabled = dict(connection.execute(text(
@@ -74,7 +76,7 @@ def test_a_database_without_versions_is_stamped_and_upgraded(tmp_path):
 
     # 再启动一次什么都不变。
     migrate.upgrade(engine)
-    assert migrate.current(engine) == "0002"
+    assert migrate.current(engine) == "0003"
 
 
 def test_downgrade_to_the_baseline_works(tmp_path):

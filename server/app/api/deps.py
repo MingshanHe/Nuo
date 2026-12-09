@@ -15,6 +15,7 @@ from app.db.session import Database
 from app.gateway.gateway import Gateway
 from app.providers.apple_tokens import AppleTokenClient
 from app.providers.email import EmailSender
+from app.providers.google_places import PlacesClient
 from app.providers.identity import IdentityVerifier
 from app.rules.catalog import Catalog
 
@@ -31,6 +32,8 @@ class AppState:
     email: EmailSender | None
     # 为空表示没有配置通过 Apple 登录的密钥，不换取也不撤销 Apple 的授权。
     apple_tokens: AppleTokenClient | None = None
+    # 为空表示没有配置 Google 地图的密钥，只能用苹果地图找店。
+    places: PlacesClient | None = None
     activity: ActivityTracker = field(default_factory=ActivityTracker)
 
 

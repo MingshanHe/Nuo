@@ -10,6 +10,7 @@
 # 部署前，这些密钥要已经在 Secret Manager 里：
 #   nuo-jwt-secret、nuo-admin-token、nuo-database-url（PostgreSQL 连接串）、anthropic-api-key
 # 可选：nuo-apple-signin（通过 Apple 登录的密钥，JSON，见 server/README.md）。有它才会在删除账户时撤销 Apple 授权。
+# 可选：google-maps-key（Google 地图 Places API 的密钥）。有它“出去吃”才能选 Google 地图。
 set -euo pipefail
 
 : "${PROJECT:?请设置 PROJECT 为 Google Cloud 项目编号}"
@@ -24,6 +25,12 @@ if gcloud secrets describe nuo-apple-signin --project "$PROJECT" >/dev/null 2>&1
   SECRETS="${SECRETS},NUO_APPLE_SIGNIN=nuo-apple-signin:latest"
 else
   echo "没有 nuo-apple-signin：删除账户时不会撤销 Apple 授权。" >&2
+fi
+
+if gcloud secrets describe google-maps-key --project "$PROJECT" >/dev/null 2>&1; then
+  SECRETS="${SECRETS},NUO_GOOGLE_MAPS_KEY=google-maps-key:latest"
+else
+  echo "没有 google-maps-key：出去吃只能用苹果地图。" >&2
 fi
 
 cd "$(git rev-parse --show-toplevel)"

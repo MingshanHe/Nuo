@@ -28,6 +28,8 @@ class Features(s.ApiModel):
     cook_qa: bool
     photo: bool
     weekly_review: bool
+    # 可以用 Google 地图找店（服务端配置了密钥）。为假时只能用苹果地图。
+    google_places: bool = False
 
 
 class ConfigResponse(s.ApiModel):
@@ -74,6 +76,7 @@ def config(state: State, db: Db, user: OptionalUser) -> ConfigResponse:
             cook_qa=gateway.available(db, TASK_COOK_QA, plan),
             photo=gateway.available(db, TASK_VISION_FOOD, plan),
             weekly_review=gateway.available(db, TASK_WEEKLY_REVIEW, plan),
+            google_places=state.places is not None,
         ),
         daily_limit=settings.daily_limits.get(plan, 0), used_today=used, auth_providers=providers,
         consent_version=CONSENT_VERSION, health_consent_item=CONSENT_HEALTH, demo_models=demo > 0,
