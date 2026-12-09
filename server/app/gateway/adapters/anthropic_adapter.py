@@ -16,6 +16,11 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
 def is_configured() -> bool:
+    # 从密钥管理服务里读出来的值可能带着换行，带着它发请求会被拒绝。
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        value = os.environ.get(name)
+        if value is not None and value != value.strip():
+            os.environ[name] = value.strip()
     return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
 
 

@@ -9,7 +9,20 @@ from sqlalchemy.pool import StaticPool
 from app.db.models import Base
 
 
+def normalize_url(url: str) -> str:
+    """托管数据库给出的连接串通常以 postgresql:// 或 postgres:// 开头，这里换成用 psycopg 驱动的写法。
+
+    从密钥管理服务里读出来的值可能带着换行，一并去掉。
+    """
+    url = url.strip()
+    for prefix in ("postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def make_engine(url: str) -> Engine:
+    url = normalize_url(url)
     if url.startswith("sqlite"):
         kwargs: dict = {"connect_args": {"check_same_thread": False}}
         if ":memory:" in url or url in ("sqlite://", "sqlite:///"):

@@ -249,3 +249,12 @@ def test_openai_compatible_needs_its_key(monkeypatch):
     with pytest.raises(ModelError) as error:
         adapter.complete(conversation())
     assert error.value.kind == "not_configured"
+
+
+def test_database_url_accepts_hosted_postgres_connection_strings():
+    from app.db.session import normalize_url
+
+    assert normalize_url(" postgresql://u:p@host/db?sslmode=require\n") == "postgresql+psycopg://u:p@host/db?sslmode=require"
+    assert normalize_url("postgres://u:p@host/db") == "postgresql+psycopg://u:p@host/db"
+    assert normalize_url("postgresql+psycopg://u:p@host/db") == "postgresql+psycopg://u:p@host/db"
+    assert normalize_url("sqlite:///./nuo.db") == "sqlite:///./nuo.db"

@@ -3,15 +3,15 @@
 #
 # 用法（在仓库根目录）：
 #   PROJECT=<项目编号> deploy/cloudrun/deploy.sh
-# 可选：REGION（默认 asia-northeast1）、SERVICE（默认 nuo-api）、
+# 可选：REGION（默认 asia-southeast1，和数据库放在同一个地区）、SERVICE（默认 nuo-api）、
 #       CLOUDSQL_INSTANCE（数据库用 Cloud SQL 时填“项目:地区:实例”）。
 #
 # 部署前，这些密钥要已经在 Secret Manager 里：
-#   nuo-jwt-secret、nuo-admin-token、nuo-database-url、anthropic-api-key
+#   nuo-jwt-secret、nuo-admin-token、nuo-database-url（PostgreSQL 连接串）、anthropic-api-key
 set -euo pipefail
 
 : "${PROJECT:?请设置 PROJECT 为 Google Cloud 项目编号}"
-REGION="${REGION:-asia-northeast1}"
+REGION="${REGION:-asia-southeast1}"
 SERVICE="${SERVICE:-nuo-api}"
 REPOSITORY="nuo"
 ACCOUNT="nuo-api@${PROJECT}.iam.gserviceaccount.com"
