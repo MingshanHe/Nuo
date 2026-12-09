@@ -54,6 +54,17 @@ def hide(value: str, pad: bytes) -> str:
     return base64.b64encode(bytes(b ^ pad[i % len(pad)] for i, b in enumerate(data))).decode()
 
 
+def available_models(base_url: str, key: str) -> str:
+    """模型名不对时，列出这个密钥能用的模型，方便改 family-model.json。"""
+    request = urllib.request.Request(base_url.rstrip("/") + "/models", headers={"Authorization": f"Bearer {key}"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            ids = sorted(item.get("id", "") for item in json.loads(response.read()).get("data", []))
+    except (urllib.error.URLError, TimeoutError, ValueError) as error:
+        return f"没能列出可用的模型：{error}"
+    return f"这个密钥能用的模型（{len(ids)} 个）：" + "、".join(ids)
+
+
 def ping(name: str, route: dict, key: str) -> None:
     """用这个密钥向这条路线问一句最短的话，密钥或模型名不对就不打包。只打印状态，不打印密钥。"""
     body = dict(json.loads(route["extraJSON"]) if route["extraJSON"] else {})
@@ -68,6 +79,8 @@ def ping(name: str, route: dict, key: str) -> None:
             usage = json.loads(response.read()).get("usage", {})
     except urllib.error.HTTPError as error:
         detail = error.read().decode(errors="replace")[:300].replace(key, "***")
+        if error.code == 404:
+            print(available_models(route["baseURL"], key))
         sys.exit(f"{name}模型 {route['model']} 连不上：HTTP {error.code} {detail}")
     except (urllib.error.URLError, TimeoutError) as error:
         # 打包机在海外，网络偶尔不通：不挡住打包，装好后在 App 里点“测试连接”再确认。
