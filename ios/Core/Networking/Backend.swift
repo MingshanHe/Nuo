@@ -85,6 +85,8 @@ final class Backend {
     var canAskCook: Bool { config?.features.cookQA == true }
     var canRecognizePhoto: Bool { config?.features.photo == true }
     var canReviewWeekly: Bool { config?.features.weeklyReview == true }
+    /// 服务端可以代为请求 Google 地图找店。
+    var googlePlacesAvailable: Bool { client != nil && config?.features.googlePlaces == true }
 
     /// 后端要求的最低版本高于当前 App 时为真，界面挡住并提示更新。
     var needsUpdate: Bool {

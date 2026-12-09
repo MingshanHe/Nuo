@@ -150,6 +150,7 @@ final class SwiftDataPersistence: Persistence {
 
     private static let profileKey = "profile"
     private static let settingsKey = "settings"
+    private static let eatOutKey = "eatOut"
 
     init(inMemory: Bool = false) throws {
         let schema = Schema([
@@ -184,6 +185,9 @@ final class SwiftDataPersistence: Persistence {
         }
         if let data = blobs[Self.settingsKey]?.data, let settings = try? decoder.decode(AppSettings.self, from: data) {
             snapshot.settings = settings
+        }
+        if let data = blobs[Self.eatOutKey]?.data, let eatOut = try? decoder.decode(EatOutState.self, from: data) {
+            snapshot.eatOut = eatOut
         }
 
         let mealRows = fetchAll(SDMeal.self)
@@ -246,6 +250,7 @@ final class SwiftDataPersistence: Persistence {
 
     func save(profile: Profile) { saveBlob(profile, key: Self.profileKey) }
     func save(settings: AppSettings) { saveBlob(settings, key: Self.settingsKey) }
+    func save(eatOut: EatOutState) { saveBlob(eatOut, key: Self.eatOutKey) }
 
     func upsert(meal: MealEntry) {
         let itemsData = (try? encoder.encode(meal.items)) ?? Data()

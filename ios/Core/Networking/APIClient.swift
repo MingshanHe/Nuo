@@ -122,6 +122,50 @@ actor APIClient {
         return try await decode(authorized { self.makeRequest("GET", "/insights/weekly", query: query, bearer: $0) })
     }
 
+    // MARK: 出去吃
+
+    func nearbyGoogle(_ body: NearbyBody) async throws -> NearbyResult {
+        let payload = try encoder.encode(body)
+        return try await decode(authorized { self.makeRequest("POST", "/places/nearby", body: payload, bearer: $0) })
+    }
+
+    func lookupRatings(source: PlaceSource, placeIDs: [String]) async throws -> RatingLookupResult {
+        let payload = try encoder.encode(RatingLookupBody(source: source.rawValue, placeIDs: placeIDs))
+        return try await decode(authorized {
+            self.makeRequest("POST", "/places/ratings/lookup", body: payload, bearer: $0)
+        })
+    }
+
+    func rate(source: PlaceSource, placeID: String, stars: Int, tags: [PlaceRatingTag]) async throws {
+        let payload = try encoder.encode(RatingBody(stars: stars, tags: tags.map(\.rawValue)))
+        let path = "/places/ratings/\(source.rawValue)/" + (try Self.pathSegment(placeID))
+        _ = try await checked(authorized { self.makeRequest("PUT", path, body: payload, bearer: $0) })
+    }
+
+    func deleteRating(source: PlaceSource, placeID: String) async throws {
+        let path = "/places/ratings/\(source.rawValue)/" + (try Self.pathSegment(placeID))
+        _ = try await checked(authorized { self.makeRequest("DELETE", path, bearer: $0) })
+    }
+
+    func reportPlace(source: PlaceSource, placeID: String, reason: String) async throws {
+        let payload = try encoder.encode(PlaceReportBody(source: source.rawValue, placeID: placeID, reason: reason))
+        _ = try await checked(authorized { self.makeRequest("POST", "/places/reports", body: payload, bearer: $0) })
+    }
+
+    func eatOutReasons(_ body: EatOutReasonsBody) async throws -> EatOutReasons {
+        let payload = try encoder.encode(body)
+        return try await decode(authorized { self.makeRequest("POST", "/eatout/reasons", body: payload, bearer: $0) })
+    }
+
+    /// 店铺编号放进路径。两家地图的编号都只有字母、数字和少数符号；带斜杠的不发，免得变成别的路径。
+    /// 其余字符由 appendingPathComponent 转义。
+    static func pathSegment(_ value: String) throws -> String {
+        guard !value.isEmpty, !value.contains("/"), value.count <= 255 else {
+            throw APIError(status: 422, code: "bad_place_id", message: "这家店的编号不对。")
+        }
+        return value
+    }
+
     /// 上传一张已经压缩、去掉位置信息的照片，返回待确认的记录卡片。
     func recognizePhoto(jpeg: Data) async throws -> PhotoDraft {
         let boundary = "nuo-" + UUID().uuidString

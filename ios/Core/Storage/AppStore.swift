@@ -31,6 +31,7 @@ final class AppStore {
 
     private var profileStorage: Profile
     private var settingsStorage: AppSettings
+    private var eatOutStorage: EatOutState
 
     private(set) var meals: [MealEntry]
     private(set) var waters: [WaterEntry]
@@ -52,6 +53,7 @@ final class AppStore {
         recommendations = snapshot.recommendations.sorted { $0.date < $1.date }
         feedback = snapshot.feedback
         consents = snapshot.consents.sorted { $0.date < $1.date }
+        eatOutStorage = snapshot.eatOut ?? EatOutState()
     }
 
     // MARK: 画像与设置
@@ -63,6 +65,16 @@ final class AppStore {
             profileStorage = newValue
             persistence.save(profile: newValue)
             onLocalChange?(.profile)
+        }
+    }
+
+    /// 出去吃的设置、历史和自己的评分。只在手机上。
+    var eatOut: EatOutState {
+        get { eatOutStorage }
+        set {
+            guard newValue != eatOutStorage else { return }
+            eatOutStorage = newValue
+            persistence.save(eatOut: newValue)
         }
     }
 
@@ -337,7 +349,8 @@ final class AppStore {
 
     func exportData() -> Data {
         let snapshot = StoreSnapshot(profile: profile, settings: settings, meals: meals, waters: waters, weights: weights,
-                                     states: states, recommendations: recommendations, feedback: feedback, consents: consents)
+                                     states: states, recommendations: recommendations, feedback: feedback, consents: consents,
+                                     eatOut: eatOut)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
@@ -358,6 +371,7 @@ final class AppStore {
         consents = []
         settingsStorage = fresh.settings
         profileStorage = fresh.profile
+        eatOutStorage = EatOutState()
         persistence.save(settings: fresh.settings)
         refreshWaterReminders()
         onLocalChange?(.reset)

@@ -32,6 +32,8 @@ struct ServerConfig: Codable, Equatable {
         var cookQA: Bool
         var photo: Bool
         var weeklyReview: Bool
+        /// 服务端配置了 Google 地图的密钥。旧后端没有这一项。
+        var googlePlaces: Bool?
     }
 
     var region: String
@@ -171,4 +173,90 @@ struct SyncResponse: Decodable {
     var changes: ChangeSet
     var profile: ProfileEnvelope?
     var more: Bool
+}
+
+// MARK: - 出去吃
+
+/// Google 找店。位置在手机上先取整到约 100 米。
+struct NearbyBody: Encodable, Sendable {
+    var latitude: Double
+    var longitude: Double
+    var radiusMeters: Double
+    var includedTypes: [String]
+    var language = "zh-CN"
+}
+
+struct GooglePlace: Decodable, Sendable {
+    var placeID: String
+    var name: String
+    var types: [String]
+    var primaryType: String?
+    var latitude: Double
+    var longitude: Double
+    var rating: Double?
+    var ratingCount: Int?
+    var priceLevel: Int?
+    var openNow: Bool?
+    var mapsURL: String?
+    var address: String?
+}
+
+struct NearbyResult: Decodable, Sendable {
+    var places: [GooglePlace]
+    var remainingToday: Int
+}
+
+struct RatingLookupBody: Encodable, Sendable {
+    var source: String
+    var placeIDs: [String]
+}
+
+struct RemoteRating: Decodable, Sendable {
+    struct Mine: Decodable, Sendable {
+        var stars: Int
+        var tags: [String]
+    }
+    struct Community: Decodable, Sendable {
+        var average: Double
+        var count: Int
+        var tagShares: [String: Double]
+    }
+    var placeID: String
+    var mine: Mine?
+    var community: Community?
+}
+
+struct RatingLookupResult: Decodable, Sendable {
+    var ratings: [RemoteRating]
+    var minCount: Int
+}
+
+struct RatingBody: Encodable, Sendable {
+    var stars: Int
+    var tags: [String]
+}
+
+struct PlaceReportBody: Encodable, Sendable {
+    var source: String
+    var placeID: String
+    var reason: String
+}
+
+/// 写理由时只发菜系、距离和菜式编号，不发店名和坐标。
+struct EatOutReasonsBody: Encodable, Sendable {
+    struct Place: Encodable, Sendable {
+        var key: String
+        var cuisine: String
+        var distanceMeters: Int
+        var dishIDs: [String]
+    }
+    var mealType: MealType
+    var places: [Place]
+    var tzOffsetMinutes: Int
+}
+
+struct EatOutReasons: Decodable, Sendable {
+    var reasons: [String: String]
+    var engine: String
+    var aiGenerated: Bool
 }

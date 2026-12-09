@@ -32,6 +32,8 @@ struct StoreSnapshot: Codable {
     var recommendations: [RecommendationEntry] = []
     var feedback: [FeedbackEntry] = []
     var consents: [ConsentEntry] = []
+    /// 出去吃的设置、历史和自己的评分。
+    var eatOut: EatOutState?
 }
 
 /// 本地存储的接口。记录先写入本机；接入后端后再由同步层上传。
@@ -40,6 +42,7 @@ protocol Persistence: AnyObject {
     func load() -> StoreSnapshot
     func save(profile: Profile)
     func save(settings: AppSettings)
+    func save(eatOut: EatOutState)
     func upsert(meal: MealEntry)
     func delete(mealID: UUID)
     func upsert(water: WaterEntry)
@@ -62,6 +65,7 @@ final class InMemoryPersistence: Persistence {
     func load() -> StoreSnapshot { snapshot }
     func save(profile: Profile) { snapshot.profile = profile }
     func save(settings: AppSettings) { snapshot.settings = settings }
+    func save(eatOut: EatOutState) { snapshot.eatOut = eatOut }
 
     func upsert(meal: MealEntry) {
         snapshot.meals.removeAll { $0.id == meal.id }

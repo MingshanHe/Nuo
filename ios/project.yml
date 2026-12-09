@@ -54,6 +54,7 @@ targetTemplates:
         # 只放开本机网络的明文连接，供开发时连本机的后端；正式的后端必须是 HTTPS。
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        NSLocationWhenInUseUsageDescription: 找附近的餐厅时用一次你的位置。用苹果地图时位置只在手机和苹果之间；你同意改用 Google 地图后，位置取整到约 100 米再经 Nuo 的服务器发给 Google，不保存。
         NSHealthShareUsageDescription: 读取体重和运动消耗，用来显示体重曲线和估算每日目标。
         NSHealthUpdateUsageDescription: 把你记录的饮食热量、营养素和饮水写入 Apple 健康。
     entitlements:

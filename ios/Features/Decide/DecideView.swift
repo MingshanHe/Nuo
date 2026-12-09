@@ -110,7 +110,7 @@ struct DecideView: View {
                             .font(.subheadline)
                     }
                 }
-                Text("在家做的方案。餐厅推荐在后续版本提供。")
+                Text("在家做的方案。想出去吃，切到上面的“出去吃”。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

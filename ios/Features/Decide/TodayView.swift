@@ -6,12 +6,16 @@ struct TodayView: View {
     @Environment(AppStore.self) private var store
     @State private var showDecide = false
     @State private var showConsent = false
+    @State private var ratingVisit: PendingVisit?
     @State private var activeEnergy: Double?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
                 decideCard
+                if let visit = store.eatOut.pendingVisit {
+                    visitCard(visit)
+                }
                 stateCard
                 IntakeCard(summary: store.todaySummary, activeEnergy: activeEnergy)
                 WaterCard()
@@ -24,7 +28,10 @@ struct TodayView: View {
         .background(Theme.screen)
         .navigationTitle("今天")
         .sheet(isPresented: $showDecide) {
-            NavigationStack { DecideView() }
+            NavigationStack { DecideSheet() }
+        }
+        .sheet(item: $ratingVisit) { visit in
+            RateVisitView(visit: visit)
         }
         .sheet(isPresented: $showConsent) {
             HealthConsentSheet()
@@ -97,6 +104,32 @@ struct TodayView: View {
             }
         }
         return "今天" + parts.joined(separator: "，") + "。"
+    }
+
+    // MARK: 出去吃之后
+
+    private func visitCard(_ visit: PendingVisit) -> some View {
+        let cuisine = DishGuide.bundled.cuisine(visit.cuisineID)
+        let name = visit.appleName ?? "那家\(cuisine?.name ?? "店")"
+        return Card {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("\(name)吃得怎么样？").font(.headline)
+                Text("打个分，以后的推荐会参考；也可以把吃的菜记进今天。")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Button("评分") { ratingVisit = visit }
+                        .buttonStyle(PrimaryButtonStyle())
+                        .accessibilityIdentifier("today.rateVisit")
+                    Button("没去") {
+                        var state = store.eatOut
+                        state.pendingVisit = nil
+                        store.eatOut = state
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+                }
+            }
+        }
     }
 
     // MARK: 当下状态
