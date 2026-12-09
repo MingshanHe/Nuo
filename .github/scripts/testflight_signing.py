@@ -147,7 +147,7 @@ def require_app(identifier: str) -> None:
 
 
 def ensure_capabilities(bundle: dict) -> None:
-    current = call("GET", f"/bundleIds/{bundle['id']}/bundleIdCapabilities", query={"limit": 200})["data"]
+    current = call("GET", f"/bundleIds/{bundle['id']}/bundleIdCapabilities")["data"]
     enabled = {item["attributes"]["capabilityType"] for item in current}
     for capability, settings in CAPABILITIES.items():
         if capability in enabled:
