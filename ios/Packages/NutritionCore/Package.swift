@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "NutritionCore", targets: ["NutritionCore"]),
     ],
     targets: [
-        .target(name: "NutritionCore"),
+        .target(name: "NutritionCore", resources: [.process("Resources")]),
         .testTarget(name: "NutritionCoreTests", dependencies: ["NutritionCore"]),
     ],
     swiftLanguageModes: [.v5]

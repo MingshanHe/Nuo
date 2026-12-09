@@ -67,11 +67,13 @@ class FoodMatch:
 
 
 class Catalog:
-    def __init__(self, foods: list[Food], recipes: list[Recipe], substitutions: dict[str, str]):
+    def __init__(self, foods: list[Food], recipes: list[Recipe], substitutions: dict[str, str],
+                 eat_out: list[Food] | None = None):
         self.foods = foods
         self.recipes = recipes
         self.substitutions = substitutions
-        self._foods = {food.id: food for food in foods}
+        # 点菜指南里的菜式：出去吃时按它记录，所以要查得到营养；但不参与搜索、照片识别和文字检查。
+        self._foods = {food.id: food for food in [*(eat_out or []), *foods]}
         self._recipes = {recipe.id: recipe for recipe in recipes}
 
     def food(self, food_id: str) -> Food | None:
@@ -155,4 +157,21 @@ def get_catalog() -> Catalog:
         for r in json.loads((DATA / "recipes.json").read_text(encoding="utf-8"))
     ]
     substitutions = json.loads((DATA / "substitutions.json").read_text(encoding="utf-8"))
-    return Catalog(foods, recipes, substitutions)
+    return Catalog(foods, recipes, substitutions, eat_out_foods(foods))
+
+
+def eat_out_foods(foods: list[Food]) -> list[Food]:
+    """把点菜指南的菜式换算成每 100 克的营养，标签带上主要食材的。与 iOS 端 DishGuide.asFoods 相同。"""
+    by_id = {food.id: food for food in foods}
+    guide = json.loads((DATA / "dish_guide.json").read_text(encoding="utf-8"))
+    result = []
+    for dish in guide["dishes"]:
+        k = 100 / dish["grams"]
+        tags = set(dish["tags"])
+        for food_id in dish["foods"]:
+            if food_id in by_id:
+                tags |= by_id[food_id].tags
+        result.append(Food(id=dish["id"], name=dish["name"], category="dish", kcal=dish["kcal"] * k,
+                           protein=dish["protein"] * k, fat=dish["fat"] * k, carbs=dish["carbs"] * k,
+                           tags=frozenset(tags), aliases=(), source="点菜指南估算"))
+    return result

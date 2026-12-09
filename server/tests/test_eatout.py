@@ -87,3 +87,17 @@ def test_reasons_respect_the_daily_limit(make_client):
     reasons(client, headers, PLACES[1:2])
     response = client.post("/eatout/reasons", json={"places": PLACES[1:2]}, headers=headers)
     assert response.status_code == 429 and response.json()["code"] == "quota_exceeded"
+
+
+def test_eaten_out_dishes_can_be_logged(client, catalog):
+    food = catalog.food("cantonese.white_cut_chicken")
+    assert food is not None and food.category == "dish" and "poultry" in food.tags
+    # 不参与搜索。
+    assert all(not f.id.startswith("cantonese.") for f in catalog.search_foods("白切鸡"))
+    headers = guest(client)
+    from .conftest import meal
+    serving = 380 / food.kcal * 100
+    body = meal("cantonese.white_cut_chicken", serving, name="白切鸡")
+    response = client.post("/meals", json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    assert round(response.json()["nutrients"]["kcal"]) == 380

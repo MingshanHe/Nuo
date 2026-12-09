@@ -219,6 +219,8 @@ def check_guide(guide: dict, foods: dict) -> list[str]:
         estimate = 4 * dish["protein"] + 9 * dish["fat"] + 4 * dish["carbs"]
         if dish["kcal"] <= 0 or abs(estimate - dish["kcal"]) / dish["kcal"] > 0.2:
             problems.append(f"{where} 的热量 {dish['kcal']} 和三大营养素算出来的 {estimate:.0f} 差太多")
+        if not 20 <= dish["grams"] <= 800 or not 0.02 <= dish["kcal"] / dish["grams"] <= 6:
+            problems.append(f"{where} 的份量 {dish['grams']} 克不合理")
         if not 0 <= dish["spicy"] <= 3:
             problems.append(f"{where} 的辣度不对")
     problems += [f"菜系 {cid} 少于 6 道菜" for cid in cuisines if counts.get(cid, 0) < 6]

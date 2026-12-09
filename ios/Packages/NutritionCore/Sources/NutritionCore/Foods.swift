@@ -100,7 +100,11 @@ public struct FoodDatabase: Sendable {
         self.byID = Dictionary(foods.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
-    public func food(_ id: String) -> Food? { byID[id] }
+    /// 查一样食物。点菜指南的菜式也查得到（出去吃时按它记录），但不出现在搜索里。
+    public func food(_ id: String) -> Food? { byID[id] ?? DishGuide.foodsByID[id] }
+
+    /// 只查本表，不查点菜指南。
+    func baseFood(_ id: String) -> Food? { byID[id] }
 
     /// 名称或别名包含关键词；空关键词返回全部。
     public func search(_ query: String) -> [Food] {
