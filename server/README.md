@@ -129,6 +129,25 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 
 对外提供服务时前面要放一层 HTTPS 反向代理。国内版用 `deploy/cn.env.example`，部署在境内。
 
+### Cloud Run
+
+`deploy/cloudrun/` 里是部署到 Google Cloud Run 的配置：镜像在 Cloud Build 上构建，密钥放在 Secret Manager，数据库用外部的 PostgreSQL（连接串可以直接用托管数据库给的 `postgresql://…` 格式）。
+
+项目里要先有这些（只需建一次）：
+
+- 开通 Cloud Run、Cloud Build、Artifact Registry、Secret Manager。
+- Artifact Registry 的 Docker 仓库 `nuo`，和部署在同一个地区。
+- 服务账号 `nuo-api`（能读下面四个密钥）和 `nuo-build`（能读 Cloud Build 的源码桶、往 `nuo` 仓库推镜像、写日志）。
+- 密钥 `nuo-jwt-secret`、`nuo-admin-token`、`nuo-database-url`、`anthropic-api-key`。
+
+之后每次部署：
+
+```bash
+PROJECT=<项目编号> deploy/cloudrun/deploy.sh
+```
+
+第一次启动时会按当时配置好的模型写入路由表，所以模型密钥要在第一次部署之前就存好。没有配置发信服务时，邮箱登录不开放，只有 Apple 登录和游客模式。
+
 ## 还没做
 
 - 数据库迁移工具（现在是启动时建表，表结构变更要手动处理）。
