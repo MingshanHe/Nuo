@@ -84,6 +84,10 @@ class QuotaExceeded(Exception):
     """超过了每日限额。"""
 
 
+class BudgetExceeded(QuotaExceeded):
+    """全体用户当天的模型费用到了上限。和个人限额用完一样处理：改用规则版本。"""
+
+
 class Adapter(Protocol):
     # 提供方的名字，路由表里“提供方:模型名”的前半段。
     provider: str

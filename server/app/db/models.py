@@ -68,6 +68,8 @@ class Identity(Base):
     subject: Mapped[str] = mapped_column(String(255))
     email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    # Apple 登录时用授权码换来的刷新令牌。删除账户时用它向 Apple 撤销授权（审核条款 5.1.1(v)）。
+    apple_refresh_token: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class RefreshToken(Base):
@@ -262,5 +264,24 @@ class UsageDay(Base):
     requests: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class ActivityDay(Base):
+    """某个账户在某一天（UTC）用过 App。只用来算留存，不记录做了什么。"""
+
+    __tablename__ = "activity_days"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True, index=True)
+
+
+class RateBucket(Base):
+    """按时间段计数的限流，例如同一个网络地址每小时新建游客账号的数量。地址只存哈希。"""
+
+    __tablename__ = "rate_buckets"
+
+    bucket: Mapped[str] = mapped_column(String(64), primary_key=True)
+    period: Mapped[str] = mapped_column(String(32), primary_key=True)
+    hits: Mapped[int] = mapped_column(Integer, default=0)
+
+
 SYNCED_TABLES = (MealLog, WaterLog, WeightLog, StateLog, Recommendation, Feedback, Consent)
-USER_TABLES = (*SYNCED_TABLES, MealItem, Profile, UsageDay, RefreshToken, Identity)
+USER_TABLES = (*SYNCED_TABLES, MealItem, Profile, UsageDay, ActivityDay, RefreshToken, Identity)

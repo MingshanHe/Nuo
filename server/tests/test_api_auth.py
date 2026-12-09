@@ -27,7 +27,7 @@ def test_guest_gets_a_limited_account(client):
     assert first["isGuest"] and first["plan"] == "guest"
     assert first["userID"] == again["userID"] != other["userID"]
     config = client.get("/config", headers=bearer(first)).json()
-    assert config["plan"] == "guest" and config["dailyLimit"] == 15
+    assert config["plan"] == "guest" and config["dailyLimit"] == 5
     assert client.post("/auth/guest", json={"deviceID": "short"}).status_code == 422
 
 

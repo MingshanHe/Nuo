@@ -4,12 +4,13 @@
 网关按路由表选模型并返回结果。具体的模型名只出现在路由表里。
 """
 import json
+import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import PLANS, TASK_COOK_QA, TASK_DECIDE, TASK_VISION_FOOD, TASK_WEEKLY_REVIEW, Settings
@@ -18,8 +19,14 @@ from app.gateway.adapters import anthropic_adapter
 from app.gateway.adapters.mock import MockAdapter
 from app.gateway.adapters.openai_compat import OpenAICompatAdapter
 from app.gateway.types import (
-    Adapter, Message, ModelError, ModelRequest, ModelResponse, QuotaExceeded, TaskUnavailable, ToolSpec,
+    Adapter, BudgetExceeded, Message, ModelError, ModelRequest, ModelResponse, QuotaExceeded, TaskUnavailable,
+    ToolSpec,
 )
+
+log = logging.getLogger("nuo.gateway")
+
+# 当天的总费用多久从数据库重新算一次。两次之间，本实例自己的调用直接累加。
+SPENT_REFRESH_SECONDS = 30
 
 # 每百万 token 的价格（美元）：输入、输出。其他模型在 NUO_MODEL_PRICES 里登记。
 DEFAULT_PRICES: dict[str, tuple[float, float]] = {
@@ -71,6 +78,9 @@ class Gateway:
         self.settings = settings
         self.adapters: dict[str, Adapter] = adapters if adapters is not None else default_adapters(settings)
         self.prices = {**DEFAULT_PRICES, **{k: (v[0], v[1]) for k, v in settings.model_prices.items()}}
+        # （日期, 当天总费用, 上次从数据库算的时刻）
+        self._spent: tuple[str, float, float] | None = None
+        self._budget_alerted_on: str | None = None
 
     # ----- 路由 -----
 
@@ -91,10 +101,32 @@ class Gateway:
 
     # ----- 限额 -----
 
+    def spent_today(self, db: Session) -> float:
+        """全体用户今天（UTC）的模型费用，美元。"""
+        day = _utc_day()
+        now = time.monotonic()
+        if self._spent is not None and self._spent[0] == day and now - self._spent[2] < SPENT_REFRESH_SECONDS:
+            return self._spent[1]
+        start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+        total = db.scalar(select(func.coalesce(func.sum(m.ModelCall.cost_usd), 0.0))
+                          .where(m.ModelCall.created_at >= start))
+        self._spent = (day, float(total or 0), now)
+        return self._spent[1]
+
     def charge(self, db: Session, user: m.User) -> None:
-        """每个发起模型请求的接口先调用这里。超过每日限额时抛出 QuotaExceeded。"""
+        """每个发起模型请求的接口先调用这里。
+
+        当天的总费用到了上限时抛出 BudgetExceeded；这个账户的每日限额用完时抛出 QuotaExceeded。
+        """
+        budget = self.settings.daily_budget_usd
+        if budget > 0 and self.spent_today(db) >= budget:
+            if self._budget_alerted_on != _utc_day():
+                self._budget_alerted_on = _utc_day()
+                # 告警规则按这条日志触发。
+                log.error("NUO_BUDGET_EXCEEDED 今天的模型费用到了上限 %.2f 美元，所有人改用规则版本。", budget)
+            raise BudgetExceeded()
         limit = self.settings.daily_limits.get(user.plan, self.settings.daily_limits.get("free", 0))
-        day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        day = _utc_day()
         row = db.get(m.UsageDay, (user.id, day))
         if row is None:
             row = m.UsageDay(user_id=user.id, day=day, requests=0)
@@ -181,6 +213,8 @@ class Gateway:
         output_tokens = response.output_tokens if response else 0
         price = self.prices.get(name)
         cost = (input_tokens * price[0] + output_tokens * price[1]) / 1_000_000 if price and response else None
+        if cost and self._spent is not None and self._spent[0] == _utc_day():
+            self._spent = (self._spent[0], self._spent[1] + cost, self._spent[2])
         db.add(m.ModelCall(
             user_id=user.id if user is not None else None, task=task, model=name,
             input_tokens=input_tokens, output_tokens=output_tokens, cost_usd=cost,
@@ -188,6 +222,10 @@ class Gateway:
             ok=error is None, error=str(error)[:500] if error else None,
         ))
         db.commit()
+
+
+def _utc_day() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
 def _strip_fence(text: str) -> str:
@@ -229,9 +267,9 @@ def default_routes(adapters: dict[str, Adapter]) -> list[dict]:
                 {"task": TASK_COOK_QA, "plan": plan, "primary": cheap, "fallback": None, "params": {"effort": "low"}},
                 {"task": TASK_VISION_FOOD, "plan": plan, "primary": cheap, "fallback": None,
                  "params": {"effort": "low"}},
-                # 每周回顾只对付费用户开放；其余用户看规则生成的版本。
+                # 每周回顾对登录用户开放；游客看规则生成的版本。
                 {"task": TASK_WEEKLY_REVIEW, "plan": plan, "primary": strong if paid else cheap, "fallback": None,
-                 "params": {"fallbacks": "default"} if paid else {}, "enabled": paid},
+                 "params": {"fallbacks": "default"} if paid else {}, "enabled": plan != "guest"},
             ]
         return rows
     if "mock" in adapters:

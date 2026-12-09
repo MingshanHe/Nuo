@@ -17,7 +17,8 @@ from app.api.deps import AppState
 from app.config import Settings, get_settings
 from app.db.session import Database
 from app.gateway.gateway import Gateway, seed_routes
-from app.gateway.types import Adapter, ModelError, QuotaExceeded, TaskUnavailable
+from app.gateway.types import Adapter, BudgetExceeded, ModelError, QuotaExceeded, TaskUnavailable
+from app.providers.apple_tokens import AppleTokenClient, apple_token_client
 from app.providers.email import EmailSender, default_email_sender
 from app.providers.identity import IdentityVerifier, apple_verifier, google_verifier
 from app.rules.catalog import get_catalog
@@ -32,6 +33,7 @@ def create_app(
     apple: IdentityVerifier | None = None,
     google: IdentityVerifier | None = None,
     email: EmailSender | None = None,
+    apple_tokens: AppleTokenClient | None = None,
 ) -> FastAPI:
     """组装应用。测试时可以换掉模型、身份验证和发信。"""
     settings = settings or get_settings()
@@ -45,11 +47,12 @@ def create_app(
         apple=apple or apple_verifier(settings.apple_audiences),
         google=google or google_verifier(settings.google_audiences),
         email=email if email is not None else default_email_sender(settings),
+        apple_tokens=apple_tokens or apple_token_client(settings.apple_signin, settings.apple_audiences),
     )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        state.database.create_all()
+        state.database.migrate()
         with state.database.sessions() as db:
             seed_routes(db, state.gateway)
         if "mock" in state.gateway.adapters and len(state.gateway.adapters) == 1:
@@ -60,6 +63,11 @@ def create_app(
                   docs_url="/docs" if settings.environment == "dev" else None, redoc_url=None,
                   openapi_url="/openapi.json" if settings.environment == "dev" else None)
     app.state.nuo = state
+
+    @app.exception_handler(BudgetExceeded)
+    async def budget_exceeded(request, error):
+        return JSONResponse({"detail": "今天的 AI 用量到了上限，明天再来", "code": "budget_exceeded"},
+                            status_code=429)
 
     @app.exception_handler(QuotaExceeded)
     async def quota_exceeded(request, error):

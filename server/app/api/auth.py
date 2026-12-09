@@ -1,16 +1,19 @@
 """登录、刷新令牌、删除账户。"""
+import logging
 import re
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field
+from sqlalchemy import select
 
-from app import auth, records
+from app import activity, auth, records
 from app import schemas as s
 from app.api.deps import CurrentUser, Db, OptionalUser, State
 from app.db import models as m
 from app.providers.identity import IdentityError
 
 router = APIRouter()
+log = logging.getLogger("nuo.auth")
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -22,6 +25,11 @@ class GuestRequest(s.ApiModel):
 
 class IdentityTokenRequest(s.ApiModel):
     identity_token: str = Field(min_length=20, max_length=8192)
+
+
+class AppleSignInRequest(IdentityTokenRequest):
+    # 一次性的授权码。服务端用它向 Apple 换取刷新令牌，删除账户时用来撤销授权。旧版 App 不传。
+    authorization_code: str | None = Field(default=None, max_length=2048)
 
 
 class EmailStartRequest(s.ApiModel):
@@ -71,10 +79,22 @@ def _finish_login(state: State, db: Db, provider: str, subject: str, email: str 
     return _response(pair)
 
 
+def _client_address(request: Request) -> str:
+    # Cloud Run 前面有代理，uvicorn 按 X-Forwarded-For 填好了客户端地址。
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("/auth/guest")
-def guest(body: GuestRequest, state: State, db: Db) -> TokenResponse:
+def guest(body: GuestRequest, request: Request, state: State, db: Db) -> TokenResponse:
     if not state.settings.allow_guest:
         raise HTTPException(403, "没有开放游客模式")
+    limit = state.settings.guest_signups_per_ip_hour
+    if limit > 0 and not auth.has_identity(db, "guest", body.device_id):
+        # 防刷：游客账号不用验证身份就能建，同一个网络每小时只能新建有限的几个。
+        key = activity.address_key(state.settings, "guest", _client_address(request))
+        if not activity.allow(db, key, limit):
+            db.rollback()
+            raise HTTPException(429, "这个网络新建的游客账号太多了，请稍后再试")
     user = auth.sign_in(db, state.settings, "guest", body.device_id, None)
     pair = auth.issue_tokens(db, state.settings, user)
     db.commit()
@@ -82,12 +102,21 @@ def guest(body: GuestRequest, state: State, db: Db) -> TokenResponse:
 
 
 @router.post("/auth/apple")
-def apple(body: IdentityTokenRequest, state: State, db: Db, guest_user: OptionalUser) -> TokenResponse:
+def apple(body: AppleSignInRequest, state: State, db: Db, guest_user: OptionalUser) -> TokenResponse:
     try:
         identity = state.apple.verify(body.identity_token)
     except IdentityError as error:
         raise HTTPException(401, f"Apple 登录没有通过：{error}") from error
-    return _finish_login(state, db, "apple", identity.subject, identity.email, guest_user)
+    response = _finish_login(state, db, "apple", identity.subject, identity.email, guest_user)
+    if state.apple_tokens is not None and body.authorization_code:
+        token = state.apple_tokens.exchange(body.authorization_code)
+        if token is not None:
+            row = db.scalars(select(m.Identity).where(m.Identity.provider == "apple",
+                                                      m.Identity.subject == identity.subject)).first()
+            if row is not None:
+                row.apple_refresh_token = token
+                db.commit()
+    return response
 
 
 @router.post("/auth/google")
@@ -143,7 +172,14 @@ def logout(user: CurrentUser, db: Db) -> None:
 
 
 @router.delete("/account", status_code=204)
-def delete_account(user: CurrentUser, db: Db) -> None:
-    """删除账户，同时清除云端的全部数据。"""
+def delete_account(user: CurrentUser, db: Db, state: State) -> None:
+    """删除账户，同时清除云端的全部数据；用 Apple 登录过的，再向 Apple 撤销授权。"""
+    apple_tokens = [token for token in db.scalars(select(m.Identity.apple_refresh_token).where(
+        m.Identity.user_id == user.id, m.Identity.apple_refresh_token.is_not(None)))]
     records.delete_user(db, user.id)
     db.commit()
+    # 数据已经删掉；撤销失败只记日志，不让删除失败。
+    if state.apple_tokens is not None:
+        for token in apple_tokens:
+            if not state.apple_tokens.revoke(token):
+                log.warning("删除账户时没能撤销 Apple 授权")

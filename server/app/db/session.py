@@ -38,7 +38,14 @@ class Database:
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
 
     def create_all(self) -> None:
+        """直接按模型建表，只给测试和评测用。正式启动走 migrate。"""
         Base.metadata.create_all(self.engine)
+
+    def migrate(self) -> None:
+        """把数据库结构升级到最新版本。"""
+        from app.db import migrate
+
+        migrate.upgrade(self.engine)
 
     def session(self) -> Iterator[Session]:
         with self.sessions() as db:

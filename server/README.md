@@ -12,8 +12,8 @@ app/
   agent/      四个任务的提示词、工具和输出校验；loop.py 是与提供方无关的工具调用循环
   gateway/    模型网关：路由表、超时与降级、输出校验与重试、调用日志、每日限额；adapters/ 是各提供方的适配
   rules/      规则引擎：忌口检查、营养计算、候选排序（与 iOS 端 NutritionCore 同一套逻辑）
-  providers/  第三方：Apple / Google 登录的令牌校验、发验证码邮件
-  db/         表结构与会话
+  providers/  第三方：Apple / Google 登录的令牌校验、Apple 授权的换取与撤销、发验证码邮件
+  db/         表结构、会话和结构版本（migrations/，Alembic）
   data/       食物成分表和食谱，由 scripts/export_seed.py 从 iOS 端的种子数据导出
 tests/        接口、网关和规则的测试
 ../evals/     决策评测：50 份画像 × 20 个场景，忌口违规数必须为 0
@@ -60,7 +60,11 @@ PYTHONPATH=server server/.venv/bin/python evals/decide_eval.py
 | `ANTHROPIC_API_KEY` | 设置后注册 Claude（仅国际版） |
 | `NUO_OPENAI_COMPAT_PROVIDERS` | 兼容 OpenAI 接口的平台：地址、密钥所在的环境变量、允许的地区 |
 | `NUO_ALLOW_MOCK_MODELS` | 是否注册内置的演示模型；正式环境设为 `false` |
-| `NUO_DAILY_LIMITS` | 各套餐每个账户每天的模型请求数 |
+| `NUO_DAILY_LIMITS` | 各套餐每个账户每天的模型请求数，所有任务合并计数 |
+| `NUO_DAILY_BUDGET_USD` | 全体用户每天的模型费用上限；到了之后所有人改用规则版本，并打一条 `NUO_BUDGET_EXCEEDED` 错误日志。0 表示不设上限 |
+| `NUO_GUEST_SIGNUPS_PER_IP_HOUR` | 同一个网络每小时最多新建的游客账号数（网络地址只存哈希） |
+| `NUO_MIN_APP_VERSION`、`NUO_APP_STORE_URL` | 低于这个版本的 App 提示更新，以及更新时打开的地址 |
+| `NUO_APPLE_SIGNIN` | 通过 Apple 登录的密钥（JSON：`team_id`、`key_id`、`private_key`）。有它才会在删除账户时撤销 Apple 授权 |
 | `NUO_APPLE_AUDIENCES` | Apple 登录的受众，即 App 的包名 |
 | `NUO_SMTP_*`、`NUO_EMAIL_FROM` | 发邮箱验证码的服务 |
 
@@ -113,7 +117,17 @@ curl -H "X-Admin-Token: $NUO_ADMIN_TOKEN" "http://127.0.0.1:8000/admin/usage?day
 | `POST /meals/photo` | 拍照识别，返回待确认的卡片。照片不保存 |
 | `GET /insights/weekly` | 每周回顾 |
 | `GET /config` | App 启动时取的功能开关和限额 |
-| `GET/PUT /admin/model-routes`、`GET /admin/usage` | 后台 |
+| `GET/PUT /admin/model-routes`、`GET /admin/usage`、`GET /admin/retention` | 后台：路由表、用量与成本、按建账户日期分批的次日和次周留存 |
+
+## 数据库结构的版本
+
+表结构由 Alembic 管理，版本在 `app/db/migrations/versions/`。服务启动时自动升级到最新版本；多个实例同时启动时用 PostgreSQL 的锁保证只有一个在升级。接入版本管理之前建的库没有版本记录，启动时先登记为 `0001` 再升级。
+
+改了 `app/db/models.py` 之后要加一个新版本，`tests/test_migrations.py` 会检查升级后的结构和模型是否一致：
+
+```bash
+python -m app.db.migrate revision "说明"   # 生成草稿，要人工检查
+```
 
 ## 部署
 
@@ -148,10 +162,19 @@ PROJECT=<项目编号> deploy/cloudrun/deploy.sh
 
 第一次启动时会按当时配置好的模型写入路由表，所以模型密钥要在第一次部署之前就存好。没有配置发信服务时，邮箱登录不开放，只有 Apple 登录和游客模式。
 
+**撤销 Apple 授权（审核条款 5.1.1(v)）。** 在开发者账号的 Keys 里建一个启用了 Sign in with Apple 的密钥，下载 `.p8` 文件，再把它和团队编号、密钥编号一起存成密钥 `nuo-apple-signin`（文件内容不经过聊天或终端输出）：
+
+```bash
+python3 -c 'import json,sys; print(json.dumps({"team_id": sys.argv[1], "key_id": sys.argv[2], "private_key": open(sys.argv[3]).read()}))' \
+  <团队编号> <密钥编号> <下载的 .p8 文件> | gcloud secrets create nuo-apple-signin --project <项目编号> --data-file=-
+gcloud secrets add-iam-policy-binding nuo-apple-signin --project <项目编号> \
+  --member serviceAccount:nuo-api@<项目编号>.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+```
+
+存好后重新部署即可。没有这个密钥时登录和删除账户照常工作，只是不会向 Apple 撤销授权。
+
 ## 还没做
 
-- 数据库迁移工具（现在是启动时建表，表结构变更要手动处理）。
 - 食谱的向量检索：食谱库还小，现在由规则引擎先筛出候选再交给模型。
 - 每周回顾的离线批量生成：现在是用户打开时生成。
-- 删除账户时向 Apple 撤销登录授权。
 - 餐厅推荐、订阅与支付。

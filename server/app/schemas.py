@@ -12,7 +12,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializ
 from pydantic.alias_generators import to_camel
 
 _SUFFIXES = (("Ids", "IDs"), ("Id", "ID"), ("Cm", "CM"), ("Kg", "KG"), ("Ml", "ML"), ("Ms", "MS"), ("Usd", "USD"),
-             ("Qa", "QA"))
+             ("Qa", "QA"), ("Url", "URL"))
 
 
 def swift_name(name: str) -> str:

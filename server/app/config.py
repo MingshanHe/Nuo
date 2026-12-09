@@ -39,8 +39,21 @@ class Settings(BaseSettings):
     # 后台接口的令牌。留空时后台接口不开放。
     admin_token: str = ""
 
-    # 每个账户每天可以发起的模型请求数。
-    daily_limits: dict[str, int] = {"guest": 15, "free": 30, "paid": 200}
+    # 每个账户每天可以发起的模型请求数，所有任务合并计数。
+    daily_limits: dict[str, int] = {"guest": 5, "free": 20, "paid": 200}
+    # 全体用户每天（UTC）的模型费用上限，美元。到了之后所有人改用规则版本，直到第二天。0 表示不设上限。
+    daily_budget_usd: float = 0
+    # 同一个网络地址每小时最多新建多少个游客账号。0 表示不限。
+    guest_signups_per_ip_hour: int = 30
+
+    # App 的最低可用版本，例如 "1.0.0"。低于它的 App 会提示更新；留空表示不检查。
+    min_app_version: str = ""
+    # 提示更新时打开的商店地址。
+    app_store_url: str = ""
+
+    # 通过 Apple 登录的密钥，JSON：{"team_id": "...", "key_id": "...", "private_key": "-----BEGIN PRIVATE KEY-----..."}。
+    # 配置后，登录时用授权码换取刷新令牌，删除账户时向 Apple 撤销授权。没有配置时跳过这两步。
+    apple_signin: dict[str, str] = {}
 
     # 没有配置任何模型密钥时，用内置的演示模型跑通流程。生产环境应关闭。
     allow_mock_models: bool = True

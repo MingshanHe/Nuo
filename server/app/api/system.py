@@ -1,5 +1,5 @@
 """启动配置和运营后台。"""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import Field
@@ -42,6 +42,10 @@ class ConfigResponse(s.ApiModel):
     health_consent_item: str
     # 为真表示后端在用内置的演示模型，结果不是真实的 AI 输出。
     demo_models: bool
+    # App 的最低可用版本。App 的版本号低于它时提示更新；为空表示不检查。
+    min_app_version: str | None = None
+    # 提示更新时打开的地址。
+    app_store_url: str | None = None
 
 
 @router.get("/config")
@@ -73,6 +77,7 @@ def config(state: State, db: Db, user: OptionalUser) -> ConfigResponse:
         ),
         daily_limit=settings.daily_limits.get(plan, 0), used_today=used, auth_providers=providers,
         consent_version=CONSENT_VERSION, health_consent_item=CONSENT_HEALTH, demo_models=demo > 0,
+        min_app_version=settings.min_app_version.strip() or None, app_store_url=settings.app_store_url.strip() or None,
     )
 
 
@@ -189,3 +194,74 @@ def usage(db: Db, days: int = Query(default=7, ge=1, le=90)) -> UsageResponse:
         m.ModelCall.created_at >= since)) or 0
     return UsageResponse(days=days, rows=rows, total_calls=sum(row.calls for row in rows),
                          total_cost_usd=round(sum(row.cost_usd or 0 for row in rows), 6), active_users=users)
+
+
+# ---------- 后台：留存 ----------
+
+class RetentionRow(s.ApiModel):
+    # 新用户建账户的日期（UTC）。
+    day: str
+    new_users: int
+    # 第二天回来过的比例。第二天还没过完时为空。
+    day1: float | None
+    # 第 7 到 13 天之间回来过的比例，即次周留存。第 13 天还没过完时为空。
+    week2: float | None
+
+
+class RetentionResponse(s.ApiModel):
+    rows: list[RetentionRow]
+    # 按人数加权的合计，只算已经有结果的那几天。
+    day1: float | None
+    week2: float | None
+    # 参与计算的人数。
+    day1_users: int
+    week2_users: int
+    signed_in_only: bool
+
+
+def _rate(returned: int, total: int) -> float | None:
+    return round(returned / total, 4) if total else None
+
+
+@admin.get("/retention")
+def retention(db: Db, days: int = Query(default=28, ge=1, le=180),
+              signed_in_only: bool = Query(default=False, alias="signedInOnly")) -> RetentionResponse:
+    """按建账户的日期分批，看每一批第二天和第二周回来的比例。
+
+    游客登录后会换成新账户，从登录那天重新算。只按 UTC 日期计算。
+    """
+    today = datetime.now(timezone.utc).date()
+    start = today - timedelta(days=days - 1)
+    since = datetime(start.year, start.month, start.day, tzinfo=timezone.utc)
+    users = select(m.User.id, m.User.created_at).where(m.User.created_at >= since)
+    if signed_in_only:
+        users = users.where(m.User.plan != "guest")
+    cohorts: dict[date, list[str]] = {}
+    for user_id, created_at in db.execute(users):
+        cohorts.setdefault(created_at.date(), []).append(user_id)
+    active: dict[str, set[date]] = {}
+    query = select(m.ActivityDay.user_id, m.ActivityDay.day).join(m.User, m.User.id == m.ActivityDay.user_id).where(
+        m.User.created_at >= since)
+    for user_id, day in db.execute(query):
+        active.setdefault(user_id, set()).add(date.fromisoformat(day))
+
+    rows: list[RetentionRow] = []
+    totals = {"d1": [0, 0], "w2": [0, 0]}
+    for offset in range(days):
+        cohort_day = start + timedelta(days=offset)
+        members = cohorts.get(cohort_day, [])
+        day1 = week2 = None
+        if members and cohort_day + timedelta(days=1) < today:
+            back = sum(1 for user in members if cohort_day + timedelta(days=1) in active.get(user, ()))
+            day1 = _rate(back, len(members))
+            totals["d1"][0] += back
+            totals["d1"][1] += len(members)
+        if members and cohort_day + timedelta(days=13) < today:
+            window = {cohort_day + timedelta(days=n) for n in range(7, 14)}
+            back = sum(1 for user in members if active.get(user, set()) & window)
+            week2 = _rate(back, len(members))
+            totals["w2"][0] += back
+            totals["w2"][1] += len(members)
+        rows.append(RetentionRow(day=cohort_day.isoformat(), new_users=len(members), day1=day1, week2=week2))
+    return RetentionResponse(rows=rows, day1=_rate(*totals["d1"]), week2=_rate(*totals["w2"]),
+                             day1_users=totals["d1"][1], week2_users=totals["w2"][1], signed_in_only=signed_in_only)

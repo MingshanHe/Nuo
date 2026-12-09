@@ -51,11 +51,11 @@ def make_settings(tmp_path, name: str = "nuo", **overrides) -> Settings:
 def make_client(tmp_path):
     opened: list[TestClient] = []
 
-    def make(**overrides) -> TestClient:
+    def make(apple_tokens=None, **overrides) -> TestClient:
         settings = make_settings(tmp_path, f"nuo-{len(opened)}", **overrides)
         email = FakeEmail()
         app = create_app(settings, adapters={"mock": MockAdapter()}, apple=FakeVerifier("apple"),
-                         google=FakeVerifier("google"), email=email)
+                         google=FakeVerifier("google"), email=email, apple_tokens=apple_tokens)
         client = TestClient(app)
         client.__enter__()
         client.email = email

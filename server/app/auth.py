@@ -90,6 +90,11 @@ def revoke_all(db: Session, user_id: str) -> None:
                                             m.RefreshToken.revoked_at.is_(None)).values(revoked_at=_now()))
 
 
+def has_identity(db: Session, provider: str, subject: str) -> bool:
+    return db.scalars(select(m.Identity.id).where(m.Identity.provider == provider,
+                                                  m.Identity.subject == subject)).first() is not None
+
+
 def sign_in(db: Session, settings: Settings, provider: str, subject: str, email: str | None) -> m.User:
     """按登录身份找到用户；第一次登录时建账户。同一个已验证邮箱的不同登录方式归到同一个账户。"""
     identity = db.scalars(select(m.Identity).where(m.Identity.provider == provider,

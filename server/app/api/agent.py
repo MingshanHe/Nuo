@@ -93,7 +93,8 @@ def _decide(state: AppState, db, user: m.User, body: DecideRequest, use_model: b
     outcome: DecideOutcome = run_decide(state.gateway, db, user, ctx, state.catalog, body.tz_offset_minutes,
                                         body.reroll_reason, use_model=use_model)
     if outcome.rejected:
-        log.info("decide 校验拦下 %d 项：%s", len(outcome.rejected), "；".join(outcome.rejected)[:500])
+        # 只记数量：拦下的原因里有用户的忌口和饮食内容，不写进日志。
+        log.info("decide 校验拦下 %d 项", len(outcome.rejected))
     response = DecideResponse(recommendation_id=uuid.uuid4(), date=now, meal_type=ctx.meal_type,
                               candidates=outcome.candidates, engine=outcome.engine,
                               ai_generated=outcome.ai_generated, limited=limited)
