@@ -88,6 +88,25 @@ final class Backend {
     /// 服务端可以代为请求 Google 地图找店。
     var googlePlacesAvailable: Bool { client != nil && config?.features.googlePlaces == true }
 
+    // MARK: 订阅
+
+    /// 服务端可以确认订阅时才显示购买入口。
+    var subscriptionsAvailable: Bool { client != nil && config?.features.subscriptions == true }
+    /// 后端确认过、还没到期的订阅。
+    var isSubscribed: Bool { config?.subscribed == true }
+    var paidUntil: Date? { isSubscribed ? config?.paidUntil : nil }
+    /// 购买时附带的账户编号，App Store 的通知可以据此找到账户。
+    var accountToken: UUID? { account.flatMap { UUID(uuidString: $0.userID) } }
+
+    /// 把 App Store 签名的交易交给后端确认，然后刷新功能开关和限额。
+    func verifyPurchase(_ signedTransaction: String) async throws {
+        guard let client else { throw APIError.offline }
+        _ = try await client.verifyPurchase(signedTransaction: signedTransaction)
+        if let fresh = try? await client.config() {
+            config = fresh
+        }
+    }
+
     /// 后端要求的最低版本高于当前 App 时为真，界面挡住并提示更新。
     var needsUpdate: Bool {
         guard let minimum = config?.minAppVersion,

@@ -189,6 +189,13 @@ struct DecideView: View {
                     Text("今天的 AI 推荐次数用完了，这一批由规则给出。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                    if backend.subscriptionsAvailable && !backend.isSubscribed {
+                        NavigationLink("订阅 Nuo Pro，每天多用几次") {
+                            SubscriptionView()
+                        }
+                        .font(.footnote)
+                        .accessibilityIdentifier("decide.pro")
+                    }
                 }
             }
         }

@@ -34,11 +34,16 @@ struct ServerConfig: Codable, Equatable {
         var weeklyReview: Bool
         /// 服务端配置了 Google 地图的密钥。旧后端没有这一项。
         var googlePlaces: Bool?
+        /// 服务端可以确认 App Store 的订阅。旧后端没有这一项。
+        var subscriptions: Bool?
     }
 
     var region: String
     var plan: String
     var features: Features
+    /// 订阅（Nuo Pro）有效时为真，到期时间在 paidUntil。plan 仍是账户类型。旧后端没有这两项。
+    var subscribed: Bool?
+    var paidUntil: Date?
     var dailyLimit: Int
     var usedToday: Int
     var authProviders: [String]
@@ -49,6 +54,19 @@ struct ServerConfig: Codable, Equatable {
     var minAppVersion: String?
     /// 提示更新时打开的地址。
     var appStoreURL: String?
+}
+
+// MARK: - 订阅
+
+struct VerifyPurchaseBody: Encodable, Sendable {
+    var signedTransaction: String
+}
+
+struct SubscriptionStatus: Decodable, Sendable {
+    var plan: String
+    var paidUntil: Date?
+    var productID: String?
+    var dailyLimit: Int
 }
 
 // MARK: - 今天吃什么

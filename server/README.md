@@ -66,6 +66,8 @@ PYTHONPATH=server server/.venv/bin/python evals/decide_eval.py
 | `NUO_MIN_APP_VERSION`、`NUO_APP_STORE_URL` | 低于这个版本的 App 提示更新，以及更新时打开的地址 |
 | `NUO_GOOGLE_MAPS_KEY` | Google 地图 Places API 的密钥（Secret Manager 里的 `google-maps-key`）。留空时出去吃只能用苹果地图 |
 | `NUO_GOOGLE_PLACES_PER_USER_DAY`、`NUO_GOOGLE_PLACES_PER_DAY` | 每个账户、全体用户每天最多用 Google 找几次店，默认 3 和 100。Google 那边另有每天 100 次的配额兜底 |
+| `NUO_IAP_BUNDLE_ID`、`NUO_IAP_PRODUCTS` | 订阅（Nuo Pro）的包名和商品编号。包名留空时用 `NUO_APPLE_AUDIENCES` 的第一个；两者都没有时不开放订阅 |
+| `NUO_APPLE_APP_ID` | App 在 App Store Connect 里的 Apple ID（数字）。正式上架后的购买要核对它；为 0 时只接受沙盒购买（TestFlight 和审核） |
 | `NUO_PLACE_RATINGS_PER_USER_DAY`、`NUO_PLACE_REPORTS_PER_USER_DAY`、`NUO_PLACE_RATING_MIN_COUNT` | 每个账户每天新评几家、举报几次，以及公开平均分要求的人数（默认 20、20、5） |
 | `NUO_APPLE_SIGNIN` | 通过 Apple 登录的密钥（JSON：`team_id`、`key_id`、`private_key`）。有它才会在删除账户时撤销 Apple 授权 |
 | `NUO_APPLE_AUDIENCES` | Apple 登录的受众，即 App 的包名 |
@@ -125,6 +127,8 @@ curl -H "X-Admin-Token: $NUO_ADMIN_TOKEN" "http://127.0.0.1:8000/admin/usage?day
 | `POST /places/reports` | “这家店的信息有问题” |
 | `POST /eatout/reasons` | 给 App 选好的店各写一句理由。只收菜系、距离和菜式编号，菜式先按忌口复查 |
 | `GET/PUT /admin/model-routes`、`GET /admin/usage`、`GET /admin/retention` | 后台：路由表、用量与成本、按建账户日期分批的次日和次周留存 |
+| `POST /subscriptions/verify`、`GET /subscriptions` | 订阅：App 买完或恢复购买后交来 App Store 签名的交易，按随代码附带的 Apple 根证书验证后记下到期时间。订阅中的账户按 `paid` 的限额和路由 |
+| `POST /appstore/notifications` | App Store 服务器通知（第 2 版）：续期、到期、退款。地址填在 App Store Connect 的 App 信息里 |
 | `GET /admin/place-reports`、`POST /admin/users/{编号}/void-ratings` | 后台：被举报的店；作废一个账户的全部评分 |
 
 ## 数据库结构的版本
@@ -149,7 +153,7 @@ cp deploy/global.env.example deploy/.env
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
-对外提供服务时前面要放一层 HTTPS 反向代理。国内版用 `deploy/cn.env.example`，部署在境内。个人在国内云服务器上自用的完整步骤见 [`deploy/cn/README.md`](../deploy/cn/README.md)。放在海外的电脑上、经 Cloudflare Tunnel 给中国大陆用的步骤见 [`deploy/lab/README.md`](../deploy/lab/README.md)。
+对外提供服务时前面要放一层 HTTPS 反向代理。国内版用 `deploy/cn.env.example`，部署在境内。
 
 ### Cloud Run
 
@@ -185,4 +189,4 @@ gcloud secrets add-iam-policy-binding nuo-apple-signin --project <项目编号> 
 
 - 食谱的向量检索：食谱库还小，现在由规则引擎先筛出候选再交给模型。
 - 每周回顾的离线批量生成：现在是用户打开时生成。
-- 订阅与支付。
+- 订阅的宽限期和账单重试期：现在按交易的到期时间算，扣款失败的那几天不算订阅中。

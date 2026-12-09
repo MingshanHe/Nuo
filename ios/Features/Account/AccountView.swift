@@ -25,6 +25,25 @@ struct AccountView: View {
         List {
             accountSection
 
+            if backend.subscriptionsAvailable {
+                Section {
+                    NavigationLink {
+                        SubscriptionView()
+                    } label: {
+                        LabeledContent {
+                            Text(proStatus)
+                        } label: {
+                            Label("Nuo Pro", systemImage: "sparkles")
+                        }
+                    }
+                    .accessibilityIdentifier("account.pro")
+                } footer: {
+                    Text(backend.isSubscribed
+                         ? "订阅中：每天可以用 \(backend.config?.dailyLimit ?? 0) 次 AI。"
+                         : "免费版每天可以用 \(backend.config?.dailyLimit ?? 1) 次 AI。订阅后，推荐、拍照识别、做菜问答都可以多用。")
+                }
+            }
+
             Section("画像") {
                 NavigationLink {
                     GoalsSettingsView()
@@ -229,9 +248,18 @@ struct AccountView: View {
     }
 
     private var deleteWarning: String {
-        backend.isEnabled
-            ? "这会删除本机和服务器上的画像、全部记录和照片，并注销账户，无法恢复。"
-            : "这会删除本机上的画像、全部记录和照片，无法恢复。"
+        guard backend.isEnabled else { return "这会删除本机上的画像、全部记录和照片，无法恢复。" }
+        let base = "这会删除本机和服务器上的画像、全部记录和照片，并注销账户，无法恢复。"
+        // 删除账户不会取消 App Store 的订阅，要提醒用户自己去取消。
+        return backend.isSubscribed ? base + "Nuo Pro 订阅不会因此取消，请到系统设置的 Apple 账户 › 订阅 里取消。" : base
+    }
+
+    private var proStatus: String {
+        guard backend.isSubscribed else { return "免费版" }
+        if let date = backend.paidUntil {
+            return "订阅中，到 \(date.formatted(date: .abbreviated, time: .omitted))"
+        }
+        return "订阅中"
     }
 
     private func handleApple(_ result: Result<ASAuthorization, Error>) {

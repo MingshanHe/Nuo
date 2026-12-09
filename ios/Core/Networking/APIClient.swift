@@ -152,6 +152,11 @@ actor APIClient {
         _ = try await checked(authorized { self.makeRequest("POST", "/places/reports", body: payload, bearer: $0) })
     }
 
+    func verifyPurchase(signedTransaction: String) async throws -> SubscriptionStatus {
+        let payload = try encoder.encode(VerifyPurchaseBody(signedTransaction: signedTransaction))
+        return try await decode(authorized { self.makeRequest("POST", "/subscriptions/verify", body: payload, bearer: $0) })
+    }
+
     func eatOutReasons(_ body: EatOutReasonsBody) async throws -> EatOutReasons {
         let payload = try encoder.encode(body)
         return try await decode(authorized { self.makeRequest("POST", "/eatout/reasons", body: payload, bearer: $0) })

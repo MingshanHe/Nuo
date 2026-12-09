@@ -4,6 +4,7 @@ import SwiftUI
 struct NutritionAgentApp: App {
     @State private var store: AppStore
     @State private var backend: Backend
+    @State private var subscriptions = Subscriptions()
     @Environment(\.scenePhase) private var scenePhase
 
     @MainActor
@@ -32,11 +33,18 @@ struct NutritionAgentApp: App {
             RootView()
                 .environment(store)
                 .environment(backend)
+                .environment(subscriptions)
                 .tint(Theme.accent)
-                // 启动和每次回到前台时：确认身份、取功能开关、同步。
+                // 启动和每次回到前台时：确认身份、取功能开关、同步，再补交后端还不知道的订阅。
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     guard phase == .active else { return }
-                    Task { await backend.activate() }
+                    if !ProcessInfo.processInfo.arguments.contains("-uiTesting") {
+                        subscriptions.start(backend: backend)
+                    }
+                    Task {
+                        await backend.activate()
+                        await subscriptions.syncEntitlements()
+                    }
                 }
         }
     }

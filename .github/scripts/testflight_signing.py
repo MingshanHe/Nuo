@@ -311,6 +311,8 @@ def verify() -> None:
     app = next((item for item in apps if item["attributes"]["bundleId"] == identifier), None)
     if app is None:
         sys.exit("找不到 App 记录")
+    # 后端的 NUO_APPLE_APP_ID 要填这个数字：正式上架后验证订阅时核对它。它是公开信息（也在 App Store 的链接里）。
+    print(f"App 的 Apple ID：{app['id']}", flush=True)
     deadline = time.time() + int(os.environ.get("VERIFY_SECONDS", "900"))
     state = None
     while time.time() < deadline:

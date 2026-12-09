@@ -33,6 +33,11 @@ enum AppConfig {
         string("AuthProviders").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
+    /// 隐私政策和使用条款。订阅页和 App Store 的资料里都要能打开。
+    /// 使用条款用 Apple 的标准许可协议（EULA）。
+    static let privacyPolicyURL = URL(string: "https://mingshanhe.github.io/Nuo/privacy.html")!
+    static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+
     static var version: String {
         let short = string("CFBundleShortVersionString")
         let build = string("CFBundleVersion")
