@@ -20,7 +20,7 @@ SECRETS="NUO_JWT_SECRET=nuo-jwt-secret:latest,NUO_ADMIN_TOKEN=nuo-admin-token:la
 
 cd "$(git rev-parse --show-toplevel)"
 
-gcloud builds submit --project "$PROJECT" --region "$REGION" \
+gcloud builds submit --project "$PROJECT" \
   --config deploy/cloudrun/cloudbuild.yaml --substitutions "_IMAGE=${IMAGE}" .
 
 ARGS=(
