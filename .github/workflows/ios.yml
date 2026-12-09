@@ -86,6 +86,8 @@ jobs:
         env:
           NUO_JWT_SECRET: ci-only-secret-ci-only-secret-ci-only
           NUO_ADMIN_TOKEN: ci-admin-token
+          # 界面测试一次会用到好几次模型，不按上架的免费额度（每天 1 次）来。
+          NUO_DAILY_LIMITS: '{"guest":20,"free":20,"paid":50}'
         run: |
           python -m pip install -q -r server/requirements.txt
           cd server
