@@ -20,7 +20,9 @@ SECRETS="NUO_JWT_SECRET=nuo-jwt-secret:latest,NUO_ADMIN_TOKEN=nuo-admin-token:la
 
 cd "$(git rev-parse --show-toplevel)"
 
+# 用专门的构建账号 nuo-build（只能读上传的源码、往 nuo 仓库推镜像、写日志），不动项目默认账号的权限。
 gcloud builds submit --project "$PROJECT" \
+  --service-account "projects/${PROJECT}/serviceAccounts/nuo-build@${PROJECT}.iam.gserviceaccount.com" \
   --config deploy/cloudrun/cloudbuild.yaml --substitutions "_IMAGE=${IMAGE}" .
 
 ARGS=(

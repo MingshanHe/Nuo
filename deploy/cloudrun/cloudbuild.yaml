@@ -4,3 +4,6 @@ steps:
     args: ["build", "-f", "deploy/Dockerfile", "-t", "${_IMAGE}", "."]
 images:
   - "${_IMAGE}"
+options:
+  # 用专门的构建账号时，日志只写到 Cloud Logging。
+  logging: CLOUD_LOGGING_ONLY
