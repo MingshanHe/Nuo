@@ -64,6 +64,9 @@ PYTHONPATH=server server/.venv/bin/python evals/decide_eval.py
 | `NUO_DAILY_BUDGET_USD` | 全体用户每天的模型费用上限；到了之后所有人改用规则版本，并打一条 `NUO_BUDGET_EXCEEDED` 错误日志。0 表示不设上限 |
 | `NUO_GUEST_SIGNUPS_PER_IP_HOUR` | 同一个网络每小时最多新建的游客账号数（网络地址只存哈希） |
 | `NUO_MIN_APP_VERSION`、`NUO_APP_STORE_URL` | 低于这个版本的 App 提示更新，以及更新时打开的地址 |
+| `NUO_GOOGLE_MAPS_KEY` | Google 地图 Places API 的密钥（Secret Manager 里的 `google-maps-key`）。留空时出去吃只能用苹果地图 |
+| `NUO_GOOGLE_PLACES_PER_USER_DAY`、`NUO_GOOGLE_PLACES_PER_DAY` | 每个账户、全体用户每天最多用 Google 找几次店，默认 3 和 100。Google 那边另有每天 100 次的配额兜底 |
+| `NUO_PLACE_RATINGS_PER_USER_DAY`、`NUO_PLACE_REPORTS_PER_USER_DAY`、`NUO_PLACE_RATING_MIN_COUNT` | 每个账户每天新评几家、举报几次，以及公开平均分要求的人数（默认 20、20、5） |
 | `NUO_APPLE_SIGNIN` | 通过 Apple 登录的密钥（JSON：`team_id`、`key_id`、`private_key`）。有它才会在删除账户时撤销 Apple 授权 |
 | `NUO_APPLE_AUDIENCES` | Apple 登录的受众，即 App 的包名 |
 | `NUO_SMTP_*`、`NUO_EMAIL_FROM` | 发邮箱验证码的服务 |
@@ -117,7 +120,12 @@ curl -H "X-Admin-Token: $NUO_ADMIN_TOKEN" "http://127.0.0.1:8000/admin/usage?day
 | `POST /meals/photo` | 拍照识别，返回待确认的卡片。照片不保存 |
 | `GET /insights/weekly` | 每周回顾 |
 | `GET /config` | App 启动时取的功能开关和限额 |
+| `POST /places/nearby` | 出去吃：用 Google 地图找附近的店。位置取整到约 100 米，结果原样转回，不保存、不写日志 |
+| `POST /places/ratings/lookup`、`PUT/DELETE /places/ratings/{来源}/{店铺编号}`、`GET /places/ratings/mine` | 店铺评分：只存店铺编号、星级和固定标签。平均分只算 Apple 登录用户，满 5 人才公开 |
+| `POST /places/reports` | “这家店的信息有问题” |
+| `POST /eatout/reasons` | 给 App 选好的店各写一句理由。只收菜系、距离和菜式编号，菜式先按忌口复查 |
 | `GET/PUT /admin/model-routes`、`GET /admin/usage`、`GET /admin/retention` | 后台：路由表、用量与成本、按建账户日期分批的次日和次周留存 |
+| `GET /admin/place-reports`、`POST /admin/users/{编号}/void-ratings` | 后台：被举报的店；作废一个账户的全部评分 |
 
 ## 数据库结构的版本
 
@@ -177,4 +185,4 @@ gcloud secrets add-iam-policy-binding nuo-apple-signin --project <项目编号> 
 
 - 食谱的向量检索：食谱库还小，现在由规则引擎先筛出候选再交给模型。
 - 每周回顾的离线批量生成：现在是用户打开时生成。
-- 餐厅推荐、订阅与支付。
+- 订阅与支付。
