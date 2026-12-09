@@ -29,8 +29,8 @@ struct ModelSettings: Codable, Equatable {
     var text = ModelRoute(baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: "qwen-plus",
                           extraJSON: #"{"enable_thinking": false}"#, inputPrice: 0.4, outputPrice: 1.2)
     /// 拍照识别：用视觉模型。
-    var vision = ModelRoute(baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: "qwen-vl-max",
-                            inputPrice: 0.8, outputPrice: 3.2)
+    var vision = ModelRoute(baseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", model: "qwen3-vl-plus",
+                            inputPrice: 0.2, outputPrice: 1.6)
     var enabled = true
     /// 每台手机每天最多调用几次，到了就改用规则，避免花费失控。
     var dailyCap = 30

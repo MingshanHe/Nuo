@@ -9,10 +9,10 @@
   },
   "vision": {
     "baseURL": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-    "model": "qwen-vl-max",
+    "model": "qwen3-vl-plus",
     "extraJSON": "",
-    "inputPrice": 0.8,
-    "outputPrice": 3.2
+    "inputPrice": 0.2,
+    "outputPrice": 1.6
   },
   "enabled": true,
   "dailyCap": 30,
