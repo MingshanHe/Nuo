@@ -52,8 +52,11 @@ struct EatOutView: View {
             ToolbarItem(placement: .cancellationAction) {
                 Button("关闭") { dismiss() }
             }
-            ToolbarItem(placement: .primaryAction) {
-                sourceMenu
+            // 家用版没有服务器，不能代为请求 Google 地图，只用苹果地图。
+            if !AppConfig.isFamily {
+                ToolbarItem(placement: .primaryAction) {
+                    sourceMenu
+                }
             }
         }
         .sheet(isPresented: $showGoogleConsent) {
@@ -127,6 +130,9 @@ struct EatOutView: View {
     private var sourceHint: String {
         if store.eatOut.usesGoogle {
             return "数据来自 Google 地图：位置取整到约 100 米后，经我们的服务器发给 Google，不保存。"
+        }
+        if AppConfig.isFamily {
+            return "数据来自苹果地图，位置只在手机和苹果之间，不发给模型。"
         }
         return "数据来自苹果地图，位置只在手机和苹果之间。换成 Google 地图可以看到评分、人均和是否营业。"
     }

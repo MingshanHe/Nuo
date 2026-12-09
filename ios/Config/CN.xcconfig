@@ -1,10 +1,17 @@
-// 国内版：只在中国大陆上架。
+// 家用版（cn-family 分支）：给家里几个人在中国大陆测试用。
+// 不连后端、没有账户和订阅，数据只在手机上；AI 由手机直接调用兼容 OpenAI 格式的模型接口（默认 Sakana Fugu）。
+// 只通过 TestFlight 内部测试分发，不上架。
 PRODUCT_BUNDLE_IDENTIFIER = app.nutritionagent.cn
-APP_DISPLAY_NAME = Nuo
+APP_DISPLAY_NAME = Nuo 家用
 APP_REGION = cn
+APP_EDITION = family
 
-// 后端主机名（不带 https://）。留空时 App 运行在本机模式。
+// 家用版不连后端。
 API_HOST =
 
-// 个人主体的国内版先只做 Apple 登录和邮箱登录。
-AUTH_PROVIDERS = apple,email
+// 家用版没有登录。
+AUTH_PROVIDERS =
+
+// 权限说明（写进 Info.plist）。
+CAMERA_USAGE_TEXT = 拍下这一餐，用来记录饮食。照片保存在这台手机上；只有在你打开 AI 识别时，才会把缩小后的照片发给你设置的模型服务，不经过 Nuo 的服务器。
+LOCATION_USAGE_TEXT = 找附近的餐厅时用一次你的位置。位置只在手机和苹果地图之间，不发给模型。

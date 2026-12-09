@@ -23,7 +23,11 @@ struct AccountView: View {
     var body: some View {
         @Bindable var store = store
         List {
-            accountSection
+            if let family = backend.family {
+                familySection(family)
+            } else {
+                accountSection
+            }
 
             if backend.subscriptionsAvailable {
                 Section {
@@ -118,7 +122,7 @@ struct AccountView: View {
             }
 
             Section("关于") {
-                LabeledContent("版本", value: "\(AppConfig.region.label) \(AppConfig.version)")
+                LabeledContent("版本", value: "\(AppConfig.isFamily ? "家用测试版" : AppConfig.region.label) \(AppConfig.version)")
                 LabeledContent("推荐引擎", value: engineText)
                 NavigationLink("说明与免责声明") {
                     AboutView()
@@ -147,7 +151,9 @@ struct AccountView: View {
         } message: {
             Text(accountMessage ?? "")
         }
-        .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json, defaultFilename: "饮食助手数据导出") { _ in }
+        .fileExporter(isPresented: $exporting, document: exportDocument, contentType: .json, defaultFilename: "饮食助手数据导出") { result in
+            if case .success = result { FamilyBackup.markExported() }
+        }
         .alert("Apple 健康", isPresented: Binding(get: { healthMessage != nil }, set: { if !$0 { healthMessage = nil } })) {
             Button("好") {}
         } message: {
@@ -167,6 +173,29 @@ struct AccountView: View {
         let c = store.profile.constraints
         let count = c.allergens.count + c.dietRules.count + AvoidOption.all.filter { $0.isSelected(in: c) }.count
         return count == 0 ? "未设置" : "\(count) 项"
+    }
+
+    // MARK: 家用版
+
+    @ViewBuilder
+    private func familySection(_ family: FamilyAI) -> some View {
+        Section {
+            NavigationLink {
+                FamilyAISettingsView(family: family)
+            } label: {
+                LabeledContent {
+                    Text(family.isReady ? "可用" : (family.hasKey ? (family.settings.enabled ? "今天用完了" : "已关闭") : "未设置"))
+                } label: {
+                    Label("AI 设置", systemImage: "sparkles")
+                }
+            }
+            .accessibilityIdentifier("account.familyAI")
+            LabeledContent("上次导出备份", value: FamilyBackup.lastExportText)
+        } header: {
+            Text("家用测试版")
+        } footer: {
+            Text("没有账户和服务器：画像、记录和照片只保存在这台手机上。换手机或删掉 App 前，请先在下面“导出我的数据”，存到“文件”或微信里。AI 由这台手机直接调用你设置的模型服务。")
+        }
     }
 
     // MARK: 账户与云同步
@@ -243,6 +272,9 @@ struct AccountView: View {
     }
 
     private var engineText: String {
+        if let family = backend.family {
+            return family.isReady ? "\(family.settings.model)（手机直连）" : "本机规则引擎"
+        }
         guard backend.canDecide else { return "本机规则引擎" }
         return backend.config?.demoModels == true ? "服务器（演示模型）" : "服务器上的模型"
     }
@@ -675,7 +707,9 @@ struct AboutView: View {
             }
             Section("数字从哪里来") {
                 Text("热量和营养数值由食物成分表按用量计算，都是估算值，所以显示为区间。内置的成分表和食谱是起步用的示例数据。")
-                if backend.isEnabled {
+                if AppConfig.isFamily {
+                    Text("这是家用测试版：打开 AI 后，推荐、做菜问答、拍照识别和每周回顾由手机直接调用你设置的模型生成，并标明“AI 生成”。模型只负责挑选和措辞：忌口由代码逐项校验，营养数值来自成分表。没有服务器，数据只在这台手机上。")
+                } else if backend.isEnabled {
                     Text("连上服务器时，推荐、做菜问答、拍照识别和每周回顾由服务器上的模型生成，并标明“AI 生成”。模型只负责挑选和措辞：忌口由代码逐项校验，营养数值来自成分表。")
                     Text("为此，画像和记录会上传到服务器；身体信息和状态只有在你单独同意后才上传，照片只在识别时上传、识别完不保留。连不上服务器时，由本机的规则引擎给出推荐。")
                 } else {

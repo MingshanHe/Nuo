@@ -3,6 +3,13 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppStore.self) private var store
     @Environment(Backend.self) private var backend
+    @AppStorage("family.welcomed") private var familyWelcomed = false
+    @State private var backupReminder = false
+
+    /// 家用版第一次打开先看说明。界面测试时跳过。
+    private var showFamilyWelcome: Bool {
+        AppConfig.isFamily && !familyWelcomed && !ProcessInfo.processInfo.arguments.contains("-uiTesting")
+    }
 
     var body: some View {
         Group {
@@ -17,6 +24,21 @@ struct RootView: View {
             if backend.needsUpdate {
                 UpdateRequiredView(storeURL: backend.appStoreURL)
             }
+        }
+        .fullScreenCover(isPresented: .constant(showFamilyWelcome)) {
+            FamilyWelcomeView { familyWelcomed = true }
+        }
+        .task {
+            // 家用版没有云端：一周没导出就提醒一次。
+            guard AppConfig.isFamily, familyWelcomed, !ProcessInfo.processInfo.arguments.contains("-uiTesting"),
+                  FamilyBackup.needsReminder(hasRecords: !store.meals.isEmpty) else { return }
+            FamilyBackup.markReminded()
+            backupReminder = true
+        }
+        .alert("备份一下数据", isPresented: $backupReminder) {
+            Button("好") {}
+        } message: {
+            Text("家用测试版的数据只在这台手机上。请到“我 › 导出我的数据”存一份到“文件”或发给自己。")
         }
     }
 }

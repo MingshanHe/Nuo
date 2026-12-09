@@ -5,6 +5,13 @@ name: TestFlight
 on:
   workflow_dispatch:
     inputs:
+      edition:
+        description: 打哪个版本。store 是上架的国际版；family 是给家人测试的版本（包名 app.nutritionagent.cn，不连后端）。
+        type: choice
+        options:
+          - store
+          - family
+        default: store
       api_host:
         description: 后端主机名（例如 api.example.com）。留空则是本机模式，不连后端。
         required: false
@@ -18,13 +25,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # 国际版。包名要和 developer.apple.com 上注册的、App Store Connect 里建的 App 一致。
-  BUNDLE_ID: app.nutritionagent.global
-  APP_TARGET: NutritionAgentGlobal
-  SCHEME: Global
+  # 包名要和 developer.apple.com 上注册的、App Store Connect 里建的 App 一致。
+  # store：国际版。family：家用测试版，用国内版的目标和配置（CN.xcconfig）。
+  BUNDLE_ID: ${{ inputs.edition == 'family' && 'app.nutritionagent.cn' || 'app.nutritionagent.global' }}
+  APP_TARGET: ${{ inputs.edition == 'family' && 'NutritionAgentCN' || 'NutritionAgentGlobal' }}
+  SCHEME: ${{ inputs.edition == 'family' && 'CN' || 'Global' }}
   # 构建号每次都要比上一次大。
   BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
-  API_HOST: ${{ inputs.api_host }}
+  # 家用版不连后端，忽略这一项。
+  API_HOST: ${{ inputs.edition != 'family' && inputs.api_host || '' }}
 
 jobs:
   upload:

@@ -31,6 +31,8 @@ final class Backend {
     }
 
     let client: APIClient?
+    /// 家用版：手机直接调用模型。其他版本为空。
+    let family: FamilyAI?
     private let store: AppStore
     private let stateURL: URL?
     @ObservationIgnored private var state = SyncState()
@@ -47,6 +49,7 @@ final class Backend {
     /// ephemeral：界面测试时令牌和同步进度只放在内存里。
     init(baseURL: URL?, store: AppStore, ephemeral: Bool) {
         self.store = store
+        family = AppConfig.isFamily ? FamilyAI(store: store) : nil
         if let baseURL {
             let host = (baseURL.host ?? "default") + (baseURL.port.map { "-\($0)" } ?? "")
             let tokenStore: TokenStore = ephemeral ? MemoryTokenStore() : KeychainTokenStore(host: host)
@@ -81,10 +84,12 @@ final class Backend {
     var isEnabled: Bool { client != nil }
     var isSignedIn: Bool { account?.isGuest == false }
     /// 以下各项为真，表示后端当前可以用模型来做；为假时用本机的规则版本。
-    var canDecide: Bool { config?.features.decide == true }
-    var canAskCook: Bool { config?.features.cookQA == true }
-    var canRecognizePhoto: Bool { config?.features.photo == true }
-    var canReviewWeekly: Bool { config?.features.weeklyReview == true }
+    /// 家用版由手机直接调用模型，打开、填了密钥、没到每日上限时可用。
+    var canDecide: Bool { config?.features.decide == true || familyReady }
+    var canAskCook: Bool { config?.features.cookQA == true || familyReady }
+    var canRecognizePhoto: Bool { config?.features.photo == true || familyReady }
+    var canReviewWeekly: Bool { config?.features.weeklyReview == true || familyReady }
+    private var familyReady: Bool { family?.isReady == true }
     /// 服务端可以代为请求 Google 地图找店。
     var googlePlacesAvailable: Bool { client != nil && config?.features.googlePlaces == true }
 
@@ -117,7 +122,10 @@ final class Backend {
     var appStoreURL: URL? { config?.appStoreURL.flatMap { URL(string: $0) } }
 
     /// 模型生成内容的标注。后端在用内置的演示模型时如实说明。
-    var aiLabel: String { config?.demoModels == true ? "演示模型生成" : "AI 生成" }
+    var aiLabel: String {
+        if family != nil { return "AI 生成" }
+        return config?.demoModels == true ? "演示模型生成" : "AI 生成"
+    }
 
     /// 推荐来源的标注。
     func sourceLabel(engine: String) -> String {
@@ -192,6 +200,11 @@ final class Backend {
     /// 今天吃什么。后端不可用时返回空，由调用方改用本机的规则引擎。
     func decide(mealType: MealType, minutes: Int?, maxSpicy: Int?, excluded: Set<String>,
                 reason: String?) -> AsyncThrowingStream<DecideEvent, Error>? {
+        if let family {
+            guard family.isReady else { return nil }
+            return family.decide(mealType: mealType, minutes: minutes.map { max($0, 5) }, maxSpicy: maxSpicy,
+                                 excluded: excluded, reason: reason)
+        }
         guard canDecide, let client else { return nil }
         let states = store.todayStates
         let body = DecideBody(
@@ -218,6 +231,9 @@ final class Backend {
     }
 
     func askCook(recipeID: String, stepIndex: Int, servings: Int, question: String) async throws -> CookAnswer {
+        if let family {
+            return try await family.askCook(recipeID: recipeID, stepIndex: stepIndex, servings: servings, question: question)
+        }
         guard let client else { throw APIError.offline }
         await pushPending()
         return try await client.askCook(CookAskBody(recipeID: recipeID, stepIndex: stepIndex,
@@ -229,6 +245,7 @@ final class Backend {
     }
 
     func recognizePhoto(jpeg: Data) async throws -> PhotoDraft {
+        if let family { return try await family.recognize(jpeg: jpeg) }
         guard let client else { throw APIError.offline }
         return try await client.recognizePhoto(jpeg: jpeg)
     }
@@ -236,6 +253,7 @@ final class Backend {
     /// 后端生成的每周回顾。同一天、同样的记录天数只取一次，不为每一条新记录都去调用模型；
     /// 取不到时返回空，界面用本机规则的版本。
     func weeklyReview(hideCalories: Bool) async -> WeeklyReview? {
+        if let family { return await family.weeklyReview(hideCalories: hideCalories) }
         guard canReviewWeekly, let client else { return nil }
         let day = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
         let loggedDays = store.summaries(days: 7).filter { $0.mealCount > 0 }.count

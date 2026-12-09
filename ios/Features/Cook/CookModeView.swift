@@ -258,7 +258,10 @@ struct CookModeView: View {
                 }
                 if !backend.canAskCook {
                     Section {
-                        Label("做菜过程中的追问（比如“能不能改用空气炸锅”）要连上服务器才能用。", systemImage: "bubble.left.and.text.bubble.right")
+                        Label(AppConfig.isFamily
+                              ? "做菜过程中的追问（比如“能不能改用空气炸锅”）要在“我 › AI 设置”里打开 AI 才能用。"
+                              : "做菜过程中的追问（比如“能不能改用空气炸锅”）要连上服务器才能用。",
+                              systemImage: "bubble.left.and.text.bubble.right")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

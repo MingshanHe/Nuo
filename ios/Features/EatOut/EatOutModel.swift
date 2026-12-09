@@ -159,6 +159,19 @@ final class EatOutModel {
 
     /// 模型写的理由。只发菜系、距离和菜式编号。没连上或次数用完时保留规则写的理由。
     private func fillReasons(store: AppStore, backend: Backend, mealType: MealType) async {
+        if let family = backend.family {
+            // 家用版：手机直接请模型写，只发菜系、距离和菜式，不发位置和店名。
+            let asked = cards
+            let reasons = await family.eatOutReasons(cards: asked, mealType: mealType)
+            guard !Task.isCancelled else { return }
+            for card in asked {
+                guard let reason = reasons[card.id], let position = cards.firstIndex(where: { $0.id == card.id }) else { continue }
+                cards[position].reason = reason
+                cards[position].aiReason = true
+            }
+            aiReasons = cards.contains { $0.aiReason }
+            return
+        }
         guard backend.canDecide, let client = backend.client, !cards.isEmpty else { return }
         let keyed = Array(cards.enumerated())
         let body = EatOutReasonsBody(

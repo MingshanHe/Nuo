@@ -28,6 +28,9 @@ enum AppConfig {
 
     static var isLocalMode: Bool { apiBaseURL == nil }
 
+    /// 家用版：给家人测试用，不连后端，AI 由手机直接调用模型接口。只在 cn-family 分支的国内版构建里打开。
+    static var isFamily: Bool { string("AppEdition") == "family" }
+
     /// 这个版本支持的登录方式；国内版不含 Google 登录。
     static var authProviders: [String] {
         string("AuthProviders").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
