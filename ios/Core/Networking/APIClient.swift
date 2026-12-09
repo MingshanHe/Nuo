@@ -61,8 +61,11 @@ actor APIClient {
         return tokens.accessToken
     }
 
-    func signInWithApple(identityToken: String) async throws -> AuthTokens {
-        let body = try encoder.encode(["identityToken": identityToken])
+    /// authorizationCode 是一次性的授权码：后端用它向 Apple 换取令牌，删除账户时撤销授权。
+    func signInWithApple(identityToken: String, authorizationCode: String?) async throws -> AuthTokens {
+        var fields = ["identityToken": identityToken]
+        if let authorizationCode { fields["authorizationCode"] = authorizationCode }
+        let body = try encoder.encode(fields)
         let fresh: AuthTokens = try await decode(perform(makeRequest("POST", "/auth/apple", body: body, bearer: guestBearer())))
         setTokens(fresh)
         return fresh

@@ -43,6 +43,10 @@ struct ServerConfig: Codable, Equatable {
     var consentVersion: String
     /// 后端在用内置的演示模型时为真，界面上要如实标注。
     var demoModels: Bool
+    /// 最低可用版本。当前 App 低于它时挡住界面、提示更新。旧后端没有这一项。
+    var minAppVersion: String?
+    /// 提示更新时打开的地址。
+    var appStoreURL: String?
 }
 
 // MARK: - 今天吃什么

@@ -161,7 +161,9 @@ def test_claude_is_only_registered_outside_china(tmp_path, monkeypatch):
     paid = routes[("decide", "paid")]
     assert paid["primary"] == "anthropic:claude-opus-5-5" and paid["fallback"] == "anthropic:claude-haiku-5-5"
     assert routes[("decide", "free")]["primary"] == "anthropic:claude-haiku-5-5"
-    assert routes[("weekly_review", "paid")]["enabled"] and not routes[("weekly_review", "free")]["enabled"]
+    # 每周回顾对登录用户开放，游客看规则版本。
+    assert routes[("weekly_review", "paid")]["enabled"] and routes[("weekly_review", "free")]["enabled"]
+    assert not routes[("weekly_review", "guest")]["enabled"]
 
 
 def test_regional_providers_and_no_guessing(tmp_path, monkeypatch):

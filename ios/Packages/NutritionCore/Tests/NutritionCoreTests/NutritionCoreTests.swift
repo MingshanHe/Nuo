@@ -332,6 +332,19 @@ private let advisor = LocalAdvisor()
         #expect(!sentences.contains { $0.contains("千卡") })
     }
 
+    @Test func appVersionComparison() {
+        #expect(AppVersion.isOlder("0.1.0", than: "1.0.0"))
+        #expect(AppVersion.isOlder("1.0", than: "1.0.1"))
+        #expect(AppVersion.isOlder("1.9.3", than: "1.10.0"))
+        #expect(!AppVersion.isOlder("1.0.0", than: "1.0"))
+        #expect(!AppVersion.isOlder("1.10.0", than: "1.9.3"))
+        #expect(!AppVersion.isOlder("2.0", than: "1.99.99"))
+        // 读不懂的版本号不挡人。
+        #expect(!AppVersion.isOlder("1.0.0", than: ""))
+        #expect(!AppVersion.isOlder("beta", than: "1.0.0"))
+        #expect(!AppVersion.isOlder("1..0", than: "2.0"))
+    }
+
     @Test func foodSearchMatchesNamesAndAliases() {
         #expect(db.search("番茄").contains { $0.id == "tomato" })
         #expect(db.search("鸡").first?.name.hasPrefix("鸡") == true)

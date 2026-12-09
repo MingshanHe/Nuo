@@ -242,9 +242,10 @@ struct AccountView: View {
                 accountMessage = "没有拿到 Apple 的登录凭证。"
                 return
             }
+            let code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
             Task {
                 do {
-                    try await backend.signInWithApple(identityToken: token)
+                    try await backend.signInWithApple(identityToken: token, authorizationCode: code)
                 } catch let error as APIError {
                     accountMessage = error.message
                 } catch {

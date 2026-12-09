@@ -86,6 +86,15 @@ final class Backend {
     var canRecognizePhoto: Bool { config?.features.photo == true }
     var canReviewWeekly: Bool { config?.features.weeklyReview == true }
 
+    /// 后端要求的最低版本高于当前 App 时为真，界面挡住并提示更新。
+    var needsUpdate: Bool {
+        guard let minimum = config?.minAppVersion,
+              let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else { return false }
+        return AppVersion.isOlder(current, than: minimum)
+    }
+
+    var appStoreURL: URL? { config?.appStoreURL.flatMap { URL(string: $0) } }
+
     /// 模型生成内容的标注。后端在用内置的演示模型时如实说明。
     var aiLabel: String { config?.demoModels == true ? "演示模型生成" : "AI 生成" }
 
@@ -120,9 +129,9 @@ final class Backend {
         await syncNow()
     }
 
-    func signInWithApple(identityToken: String) async throws {
+    func signInWithApple(identityToken: String, authorizationCode: String?) async throws {
         guard let client else { return }
-        account = try await client.signInWithApple(identityToken: identityToken)
+        account = try await client.signInWithApple(identityToken: identityToken, authorizationCode: authorizationCode)
         await start()
     }
 
