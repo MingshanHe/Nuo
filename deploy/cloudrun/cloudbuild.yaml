@@ -1,0 +1,6 @@
+# 在 Google Cloud Build 上构建后端镜像（本机不构建）。由 deploy.sh 调用。
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "deploy/Dockerfile", "-t", "${_IMAGE}", "."]
+images:
+  - "${_IMAGE}"

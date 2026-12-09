@@ -1,0 +1,12 @@
+# 上传到 Cloud Build 的只需要后端和部署文件。
+.git
+.github
+ios/
+evals/
+*.md
+.env
+*.p8
+__pycache__/
+*.pyc
+.venv/
+*.db

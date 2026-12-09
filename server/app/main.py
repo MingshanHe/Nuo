@@ -44,7 +44,7 @@ def create_app(
         catalog=get_catalog(),
         apple=apple or apple_verifier(settings.apple_audiences),
         google=google or google_verifier(settings.google_audiences),
-        email=email or default_email_sender(settings),
+        email=email if email is not None else default_email_sender(settings),
     )
 
     @asynccontextmanager

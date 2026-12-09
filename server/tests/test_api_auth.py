@@ -141,3 +141,22 @@ def test_deleting_the_account_clears_cloud_data(client):
     # 用量记录还在，但已经对应不到人。
     usage = client.get("/admin/usage", headers={"X-Admin-Token": "admin-token-for-tests"}).json()
     assert usage["totalCalls"] > 0 and usage["activeUsers"] == 0
+
+
+def test_email_sign_in_is_closed_in_production_without_a_mail_service(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.gateway.adapters.mock import MockAdapter
+    from app.main import create_app
+    from .conftest import FakeVerifier, make_settings
+
+    settings = make_settings(tmp_path, "prod-no-mail", environment="prod")
+    app = create_app(settings, adapters={"mock": MockAdapter()}, apple=FakeVerifier("apple"),
+                     google=FakeVerifier("google"))
+    with TestClient(app) as prod:
+        providers = prod.get("/config").json()["authProviders"]
+        assert "email" not in providers and "apple" in providers
+        assert prod.post("/auth/email/start", json={"email": "someone@example.com"}).status_code == 404
+        assert prod.post("/auth/email/verify", json={"email": "someone@example.com", "code": "123456"}).status_code == 404
+        # 其他登录方式不受影响。
+        assert prod.post("/auth/apple", json={"identityToken": "apple-valid-token|apple-user-0009"}).status_code == 200

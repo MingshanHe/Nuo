@@ -37,9 +37,11 @@ class SMTPEmailSender:
             smtp.send_message(message)
 
 
-def default_email_sender(settings: Settings) -> EmailSender:
+def default_email_sender(settings: Settings) -> EmailSender | None:
+    """没有配置发信服务时：开发环境把验证码写到日志里；生产环境不开放邮箱登录。"""
     if settings.smtp_host and settings.email_from:
         return SMTPEmailSender(settings)
     if settings.environment == "prod":
-        raise RuntimeError("生产环境必须配置发信服务（NUO_SMTP_HOST、NUO_EMAIL_FROM）")
+        log.warning("没有配置发信服务（NUO_SMTP_HOST、NUO_EMAIL_FROM），邮箱登录不开放。")
+        return None
     return ConsoleEmailSender()

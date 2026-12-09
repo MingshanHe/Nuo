@@ -25,7 +25,8 @@ class AppState:
     catalog: Catalog
     apple: IdentityVerifier
     google: IdentityVerifier
-    email: EmailSender
+    # 为空表示没有发信服务，邮箱登录不开放。
+    email: EmailSender | None
 
 
 def get_state(request: Request) -> AppState:

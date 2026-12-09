@@ -49,7 +49,7 @@ def config(state: State, db: Db, user: OptionalUser) -> ConfigResponse:
     """App 启动时取：区域、功能开关、限额。"""
     settings, gateway = state.settings, state.gateway
     plan = user.plan if user is not None else "guest"
-    providers = ["email"]
+    providers = ["email"] if state.email is not None else []
     if settings.apple_audiences:
         providers.insert(0, "apple")
     # 国内版不提供 Google 登录。

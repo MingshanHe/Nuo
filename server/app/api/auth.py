@@ -103,6 +103,8 @@ def google(body: IdentityTokenRequest, state: State, db: Db, guest_user: Optiona
 
 @router.post("/auth/email/start", status_code=202)
 def email_start(body: EmailStartRequest, state: State, db: Db) -> dict:
+    if state.email is None:
+        raise HTTPException(404, "这个服务没有开放邮箱登录")
     email = _email(body.email)
     code = auth.start_email_code(db, state.settings, email)
     db.commit()
@@ -114,6 +116,8 @@ def email_start(body: EmailStartRequest, state: State, db: Db) -> dict:
 
 @router.post("/auth/email/verify")
 def email_verify(body: EmailVerifyRequest, state: State, db: Db, guest_user: OptionalUser) -> TokenResponse:
+    if state.email is None:
+        raise HTTPException(404, "这个服务没有开放邮箱登录")
     email = _email(body.email)
     try:
         auth.verify_email_code(db, state.settings, email, body.code.strip())

@@ -16,4 +16,5 @@ USER nuo
 # 没有指定数据库时用容器里的 SQLite，只适合试用；正式环境把 NUO_DATABASE_URL 指向 PostgreSQL。
 ENV NUO_DATABASE_URL=sqlite:////data/nuo.db
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# 托管平台（例如 Cloud Run）用环境变量 PORT 指定端口；没有指定时用 8000。
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips '*'"]
