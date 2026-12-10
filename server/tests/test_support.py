@@ -1,5 +1,5 @@
 """隐私政策、使用条款、支持页面，以及意见反馈。"""
-from conftest import ADMIN, guest
+from .conftest import ADMIN, guest
 
 
 def test_pages_are_public_html(client):

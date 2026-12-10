@@ -385,7 +385,8 @@ final class Backend {
         set.consents = changes(.consents, from: store.consents, sent: &sent)
         set.meals = changes(.meals, from: store.meals, sent: &sent)
         set.waters = changes(.waters, from: store.waters, sent: &sent)
-        set.weights = changes(.weights, from: store.weights, sent: &sent)
+        // 从 Apple 健康读到的体重只留在手机上，不上传。删除照常上传，清掉旧版本传上去的。
+        set.weights = changes(.weights, from: store.weights.filter { !$0.fromHealth }, sent: &sent)
         set.states = changes(.states, from: store.states, sent: &sent)
         set.recommendations = changes(.recommendations, from: store.recommendations, sent: &sent)
         set.feedback = changes(.feedback, from: store.feedback, sent: &sent)
@@ -434,7 +435,7 @@ final class Backend {
     private func markEverythingDirty() {
         mark(.meals, store.meals) { $0.date }
         mark(.waters, store.waters) { $0.date }
-        mark(.weights, store.weights) { $0.date }
+        mark(.weights, store.weights.filter { !$0.fromHealth }) { $0.date }
         mark(.states, store.states) { $0.date }
         mark(.recommendations, store.recommendations) { $0.date }
         mark(.feedback, store.feedback) { $0.date }
