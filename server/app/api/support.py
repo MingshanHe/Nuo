@@ -34,7 +34,7 @@ class FeedbackBody(s.ApiModel):
     app_version: str = Field(default="", max_length=32)
 
 
-@router.post("/feedback", status_code=204)
+@router.post("/app-feedback", status_code=204)
 def send_feedback(body: FeedbackBody, user: CurrentUser, db: Db, state: State):
     text = body.text.strip()
     if not text:
@@ -55,7 +55,7 @@ class FeedbackRow(s.ApiModel):
     created_at: s.Timestamp
 
 
-@admin_router.get("/feedback")
+@admin_router.get("/app-feedback")
 def list_feedback(db: Db, limit: int = Query(default=100, ge=1, le=500)) -> list[FeedbackRow]:
     """最近的意见，新的在前。"""
     rows = db.scalars(select(m.AppFeedback).order_by(m.AppFeedback.created_at.desc()).limit(limit)).all()

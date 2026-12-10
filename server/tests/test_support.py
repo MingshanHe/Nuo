@@ -32,21 +32,21 @@ def test_privacy_lists_every_third_party(client):
 def test_feedback_is_stored_and_listed(make_client):
     client = make_client(feedback_per_user_day=2)
     headers = guest(client)
-    assert client.post("/feedback", json={"text": "推荐的菜太辣了", "appVersion": "1.0.0"}).status_code == 401
-    assert client.post("/feedback", json={"text": "推荐的菜太辣了", "appVersion": "1.0.0"}, headers=headers).status_code == 204
-    assert client.post("/feedback", json={"text": "   "}, headers=headers).status_code == 422
-    assert client.post("/feedback", json={"text": "第二条"}, headers=headers).status_code == 204
-    assert client.post("/feedback", json={"text": "第三条"}, headers=headers).status_code == 429
-    assert client.post("/feedback", json={"text": "长" * 2001}, headers=headers).status_code == 422
+    assert client.post("/app-feedback", json={"text": "推荐的菜太辣了", "appVersion": "1.0.0"}).status_code == 401
+    assert client.post("/app-feedback", json={"text": "推荐的菜太辣了", "appVersion": "1.0.0"}, headers=headers).status_code == 204
+    assert client.post("/app-feedback", json={"text": "   "}, headers=headers).status_code == 422
+    assert client.post("/app-feedback", json={"text": "第二条"}, headers=headers).status_code == 204
+    assert client.post("/app-feedback", json={"text": "第三条"}, headers=headers).status_code == 429
+    assert client.post("/app-feedback", json={"text": "长" * 2001}, headers=headers).status_code == 422
 
-    assert client.get("/admin/feedback").status_code in (401, 403)
-    rows = client.get("/admin/feedback", headers=ADMIN).json()
+    assert client.get("/admin/app-feedback").status_code in (401, 403)
+    rows = client.get("/admin/app-feedback", headers=ADMIN).json()
     assert [row["text"] for row in rows] == ["第二条", "推荐的菜太辣了"]
     assert rows[1]["appVersion"] == "1.0.0"
 
 
 def test_feedback_is_deleted_with_the_account(client):
     headers = guest(client)
-    assert client.post("/feedback", json={"text": "你好"}, headers=headers).status_code == 204
+    assert client.post("/app-feedback", json={"text": "你好"}, headers=headers).status_code == 204
     assert client.delete("/account", headers=headers).status_code == 204
-    assert client.get("/admin/feedback", headers=ADMIN).json() == []
+    assert client.get("/admin/app-feedback", headers=ADMIN).json() == []

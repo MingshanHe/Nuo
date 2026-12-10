@@ -95,7 +95,7 @@
 
 ## 提交前清单
 
-- [ ] 后端部署到含 `/privacy`、`/terms`、`/support` 和 `/feedback` 的版本（迁移 0005）
+- [ ] 后端部署到含 `/privacy`、`/terms`、`/support` 和 `/app-feedback` 的版本（迁移 0005）
 - [ ] 设置 `NUO_SUPPORT_EMAIL`（单独注册的联系邮箱）
 - [ ] 正式图标（现在是占位图）
 - [ ] 商店截图：6.9 英寸 iPhone（必需），用 UI 测试的截图产物挑选
