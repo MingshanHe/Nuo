@@ -110,6 +110,27 @@ final class AppStore {
         profile = updated
     }
 
+    // MARK: AI 数据共享的单独同意
+
+    /// 为空表示还没问过；以最近一条为准。
+    var aiConsent: Bool? {
+        consents.last { $0.item == ConsentEntry.aiSharing }?.granted
+    }
+
+    var aiConsentGranted: Bool { aiConsent == true }
+
+    func setAIConsent(_ granted: Bool) {
+        let entry = ConsentEntry(item: ConsentEntry.aiSharing, granted: granted)
+        consents.append(entry)
+        persistence.insert(consent: entry)
+        onLocalChange?(.upsert(.consents, entry.id))
+    }
+
+    /// 用户采纳过的推荐次数（开始做或直接记录）。用来决定什么时候请求一次商店评分。
+    var adoptedCount: Int {
+        feedback.filter { $0.action == .adopted }.count
+    }
+
     // MARK: 健康信息的单独同意
 
     var healthConsentGranted: Bool {

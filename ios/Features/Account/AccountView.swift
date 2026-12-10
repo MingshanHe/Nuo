@@ -95,6 +95,21 @@ struct AccountView: View {
                         showConsent = true
                     }
                 }
+                if backend.offersAI {
+                    Toggle("使用 AI 功能", isOn: Binding(
+                        get: { store.aiConsentGranted },
+                        set: { store.setAIConsent($0) }
+                    ))
+                    .accessibilityIdentifier("account.aiConsent")
+                    NavigationLink("AI 功能会发送哪些数据") {
+                        ScrollView {
+                            AIConsentText().padding(20)
+                        }
+                        .background(Theme.screen)
+                        .navigationTitle("AI 功能")
+                        .navigationBarTitleDisplayMode(.inline)
+                    }
+                }
                 if backend.canRecognizePhoto {
                     Toggle("拍照后自动上传识别", isOn: Binding(
                         get: { store.settings.photoRecognition == true },
@@ -112,9 +127,7 @@ struct AccountView: View {
             } header: {
                 Text("隐私与数据")
             } footer: {
-                Text(store.healthConsentGranted
-                     ? "你已同意收集身体信息和身体状态。撤回后，这两类信息会被删除。"
-                     : "你没有同意收集健康信息：目标用通用默认值，推荐不参考身体状态。")
+                Text(privacyFootnote)
             }
 
             Section("关于") {
@@ -123,6 +136,19 @@ struct AccountView: View {
                 NavigationLink("说明与免责声明") {
                     AboutView()
                 }
+                NavigationLink("计算依据与来源") {
+                    SourcesView()
+                }
+                .accessibilityIdentifier("account.sources")
+                if backend.isEnabled {
+                    NavigationLink("意见反馈") {
+                        FeedbackView()
+                    }
+                    .accessibilityIdentifier("account.feedback")
+                }
+                Link("隐私政策", destination: AppConfig.privacyPolicyURL)
+                Link("使用条款", destination: AppConfig.termsURL)
+                Link("支持与常见问题", destination: AppConfig.supportURL)
             }
         }
         .navigationTitle("我")
@@ -178,6 +204,17 @@ struct AccountView: View {
     }
 
     @ViewBuilder
+    private var privacyFootnote: String {
+        let health: String = store.healthConsentGranted
+            ? "你已同意收集身体信息和身体状态。撤回后，这两类信息会被删除。"
+            : "你没有同意收集健康信息：目标用通用默认值，推荐不参考身体状态。"
+        guard backend.offersAI else { return health }
+        let ai: String = store.aiConsentGranted
+            ? "AI 功能已打开：所需的内容会经 Nuo 的服务器发给 Anthropic 的 Claude 模型。"
+            : "AI 功能已关闭：推荐和回顾由手机上的规则给出，不发给任何模型。"
+        return health + ai
+    }
+
     private var accountSection: some View {
         Section {
             if !backend.isEnabled {
@@ -676,7 +713,7 @@ struct AboutView: View {
             Section("数字从哪里来") {
                 Text("热量和营养数值由食物成分表按用量计算，都是估算值，所以显示为区间。内置的成分表和食谱是起步用的示例数据。")
                 if backend.isEnabled {
-                    Text("连上服务器时，推荐、做菜问答、拍照识别和每周回顾由服务器上的模型生成，并标明“AI 生成”。模型只负责挑选和措辞：忌口由代码逐项校验，营养数值来自成分表。")
+                    Text("连上服务器、并且你同意使用 AI 功能时，推荐、做菜问答、拍照识别和每周回顾由 Anthropic 的 Claude 模型经服务器生成，并标明“AI 生成”。模型只负责挑选和措辞：忌口由代码逐项校验，营养数值来自成分表。")
                     Text("为此，画像和记录会上传到服务器；身体信息和状态只有在你单独同意后才上传，照片只在识别时上传、识别完不保留。连不上服务器时，由本机的规则引擎给出推荐。")
                 } else {
                     Text("现在的推荐由本机的规则引擎给出，没有调用任何模型，数据不离开这台设备。")

@@ -171,7 +171,7 @@ final class AppFlowUITests: XCTestCase {
         guard let url = ProcessInfo.processInfo.environment["NUO_BACKEND_URL"], !url.isEmpty else {
             throw XCTSkip("没有配置后端地址，跳过联调测试")
         }
-        launch(["-demoData", "-apiBaseURL", url])
+        launch(["-demoData", "-grantAIConsent", "-apiBaseURL", url])
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30), "没有进入主界面")
 
         // 先等第一次同步完成：演示数据已经推到后端，功能开关也取回来了。

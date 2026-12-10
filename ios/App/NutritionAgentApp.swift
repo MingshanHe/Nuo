@@ -22,6 +22,10 @@ struct NutritionAgentApp: App {
         if arguments.contains("-demoData") {
             store.seedDemoData()
         }
+        // 联调的界面测试：事先同意 AI 数据共享，不弹同意页。
+        if arguments.contains("-grantAIConsent"), store.aiConsent == nil {
+            store.setAIConsent(true)
+        }
         _store = State(initialValue: store)
         // 测试时令牌和同步进度只放在内存里，不碰钥匙串。
         let ephemeral = arguments.contains("-uiTesting") || arguments.contains("-resetData")

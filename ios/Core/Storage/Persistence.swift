@@ -19,6 +19,8 @@ struct AppSettings: Codable, Equatable {
     var guestID = UUID().uuidString
     /// 拍照后要不要自动上传识别。还没问过用户时为空。
     var photoRecognition: Bool?
+    /// 已经请求过一次商店评分。可选，旧数据里没有这一项。
+    var reviewRequested: Bool?
 }
 
 /// 本机保存的全部数据，也用于导出。

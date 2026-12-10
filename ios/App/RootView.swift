@@ -50,7 +50,14 @@ struct UpdateRequiredView: View {
 
 /// 底部四个标签页：今天、记录、轨迹、我。
 struct MainTabView: View {
+    @Environment(AppStore.self) private var store
+    @Environment(Backend.self) private var backend
     @State private var selection = 0
+
+    /// 后端开放了 AI 功能、而用户还没表态时，先问一次 AI 数据共享的同意。
+    private var askAIConsent: Binding<Bool> {
+        Binding(get: { backend.offersAI && store.aiConsent == nil }, set: { _ in })
+    }
 
     var body: some View {
         TabView(selection: $selection) {
@@ -66,6 +73,9 @@ struct MainTabView: View {
             NavigationStack { AccountView() }
                 .tabItem { Label("我", systemImage: "person") }
                 .tag(3)
+        }
+        .sheet(isPresented: askAIConsent) {
+            AIConsentSheet()
         }
     }
 }

@@ -1,10 +1,12 @@
 import SwiftUI
+import StoreKit
 import NutritionCore
 
 /// 食谱卡片：按人数换算用量，缺食材时给替代方案；从这里进入做菜模式，或者一键记录。
 struct RecipeDetailView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.requestReview) private var requestReview
 
     let recipe: Recipe
     var recommendationID: UUID? = nil
@@ -12,6 +14,17 @@ struct RecipeDetailView: View {
     @State private var servings = 1
     @State private var cooking = false
     @State private var loggedNotice = false
+
+    /// 采纳了三次推荐之后，用系统自带的方式请求一次商店评分；只请求一次。界面测试时不请求。
+    private func askForReviewIfDue() {
+        guard store.adoptedCount >= 3, store.settings.reviewRequested != true,
+              !ProcessInfo.processInfo.arguments.contains("-uiTesting") else { return }
+        store.settings.reviewRequested = true
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            requestReview()
+        }
+    }
 
     var body: some View {
         let violations = store.violations(for: recipe)
@@ -34,6 +47,7 @@ struct RecipeDetailView: View {
                     store.logRecipe(recipe, servings: 1)
                     store.record(.adopted, recipeID: recipe.id, recommendationID: recommendationID)
                     loggedNotice = true
+                    askForReviewIfDue()
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("recipe.log")
@@ -62,6 +76,10 @@ struct RecipeDetailView: View {
                     Image(systemName: "ellipsis.circle")
                 }
             }
+        }
+        .onChange(of: cooking) { _, isCooking in
+            // 做完菜回到这里时再问，不打断做菜。
+            if !isCooking { askForReviewIfDue() }
         }
         .fullScreenCover(isPresented: $cooking) {
             CookModeView(recipe: recipe, servings: servings, recommendationID: recommendationID)

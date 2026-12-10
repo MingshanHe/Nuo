@@ -11,6 +11,7 @@ struct APIError: LocalizedError, Equatable {
 
     static let offline = APIError(status: 0, code: "offline", message: "连不上服务器，请检查网络后再试。")
     static let signedOut = APIError(status: 401, code: "signed_out", message: "登录已失效，请重新登录。")
+    static let noAIConsent = APIError(status: 0, code: "ai_consent", message: "没有同意使用 AI 功能。可以在“我 › 隐私与数据”里打开。")
 
     var isQuotaExceeded: Bool { status == 429 }
 }
@@ -277,4 +278,11 @@ struct EatOutReasons: Decodable, Sendable {
     var reasons: [String: String]
     var engine: String
     var aiGenerated: Bool
+}
+
+// MARK: - 意见反馈
+
+struct FeedbackBody: Encodable, Sendable {
+    var text: String
+    var appVersion: String
 }

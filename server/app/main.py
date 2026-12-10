@@ -14,6 +14,7 @@ from app.api import auth as auth_api
 from app.api import data as data_api
 from app.api import places as places_api
 from app.api import subscriptions as subscriptions_api
+from app.api import support as support_api
 from app.api import system as system_api
 from app.api.deps import AppState
 from app.config import Settings, get_settings
@@ -98,6 +99,8 @@ def create_app(
     app.include_router(agent_api.router)
     app.include_router(places_api.router)
     app.include_router(subscriptions_api.router)
+    app.include_router(support_api.router)
+    app.include_router(support_api.admin_router)
     app.include_router(system_api.admin)
     app.include_router(places_api.admin_router)
     return app

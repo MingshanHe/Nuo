@@ -33,10 +33,16 @@ enum AppConfig {
         string("AuthProviders").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
-    /// 隐私政策和使用条款。订阅页和 App Store 的资料里都要能打开。
-    /// 使用条款用 Apple 的标准许可协议（EULA）。
-    static let privacyPolicyURL = URL(string: "https://mingshanhe.github.io/Nuo/privacy.html")!
-    static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    /// 隐私政策、使用条款和支持页面由后端提供。App 内、订阅页和 App Store 的资料里都链接到这里。
+    /// 使用条款里同时援引 Apple 的标准许可协议（EULA）。本机模式的构建也指向正式后端的页面。
+    private static let productionHost = URL(string: "https://nuo-api-14696152297.asia-southeast1.run.app")!
+    private static var pagesHost: URL {
+        let host = string("APIHost")
+        return host.isEmpty ? productionHost : URL(string: "https://\(host)") ?? productionHost
+    }
+    static var privacyPolicyURL: URL { pagesHost.appending(path: "privacy") }
+    static var termsURL: URL { pagesHost.appending(path: "terms") }
+    static var supportURL: URL { pagesHost.appending(path: "support") }
 
     static var version: String {
         let short = string("CFBundleShortVersionString")

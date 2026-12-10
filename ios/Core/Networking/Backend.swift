@@ -81,10 +81,16 @@ final class Backend {
     var isEnabled: Bool { client != nil }
     var isSignedIn: Bool { account?.isGuest == false }
     /// 以下各项为真，表示后端当前可以用模型来做；为假时用本机的规则版本。
-    var canDecide: Bool { config?.features.decide == true }
-    var canAskCook: Bool { config?.features.cookQA == true }
-    var canRecognizePhoto: Bool { config?.features.photo == true }
-    var canReviewWeekly: Bool { config?.features.weeklyReview == true }
+    /// 还要用户同意把数据交给 AI 模型。
+    var canDecide: Bool { config?.features.decide == true && store.aiConsentGranted }
+    var canAskCook: Bool { config?.features.cookQA == true && store.aiConsentGranted }
+    var canRecognizePhoto: Bool { config?.features.photo == true && store.aiConsentGranted }
+    var canReviewWeekly: Bool { config?.features.weeklyReview == true && store.aiConsentGranted }
+    /// 后端开放了至少一项 AI 功能，不管用户同不同意。用来决定要不要问 AI 数据共享的同意。
+    var offersAI: Bool {
+        guard let features = config?.features else { return false }
+        return features.decide || features.cookQA || features.photo || features.weeklyReview
+    }
     /// 服务端可以代为请求 Google 地图找店。
     var googlePlacesAvailable: Bool { client != nil && config?.features.googlePlaces == true }
 
@@ -97,6 +103,12 @@ final class Backend {
     var paidUntil: Date? { isSubscribed ? config?.paidUntil : nil }
     /// 购买时附带的账户编号，App Store 的通知可以据此找到账户。
     var accountToken: UUID? { account.flatMap { UUID(uuidString: $0.userID) } }
+
+    /// 意见反馈：只发文字和 App 版本。
+    func sendFeedback(_ text: String) async throws {
+        guard let client else { throw APIError.offline }
+        try await client.sendFeedback(FeedbackBody(text: text, appVersion: AppConfig.version))
+    }
 
     /// 把 App Store 签名的交易交给后端确认，然后刷新功能开关和限额。
     func verifyPurchase(_ signedTransaction: String) async throws {
@@ -219,6 +231,7 @@ final class Backend {
 
     func askCook(recipeID: String, stepIndex: Int, servings: Int, question: String) async throws -> CookAnswer {
         guard let client else { throw APIError.offline }
+        guard store.aiConsentGranted else { throw APIError.noAIConsent }
         await pushPending()
         return try await client.askCook(CookAskBody(recipeID: recipeID, stepIndex: stepIndex,
                                                     servings: Double(servings), question: question))
@@ -230,6 +243,7 @@ final class Backend {
 
     func recognizePhoto(jpeg: Data) async throws -> PhotoDraft {
         guard let client else { throw APIError.offline }
+        guard store.aiConsentGranted else { throw APIError.noAIConsent }
         return try await client.recognizePhoto(jpeg: jpeg)
     }
 

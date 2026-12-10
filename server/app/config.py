@@ -60,6 +60,11 @@ class Settings(BaseSettings):
     # 每个账户每天、全体用户每天最多用 Google 找几次店。超过时 App 改用苹果地图。
     google_places_per_user_day: int = 3
     google_places_per_day: int = 100
+    # 支持页面和隐私政策上公布的联系邮箱。留空时只写“在 App 里反馈”。
+    support_email: str = ""
+    # 每个账户每天最多提交几条意见反馈。
+    feedback_per_user_day: int = 10
+
     # 每个账户每天最多给几家店评分（修改已有的评分不算）、举报几次。
     place_ratings_per_user_day: int = 20
     place_reports_per_user_day: int = 20

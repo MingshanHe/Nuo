@@ -234,6 +234,8 @@ public struct FeedbackEntry: Identifiable, Codable, Equatable, Sendable {
 
 public struct ConsentEntry: Identifiable, Codable, Equatable, Sendable {
     public static let healthData = "health_data"
+    /// 把数据交给第三方 AI 模型（Anthropic）的单独同意。
+    public static let aiSharing = "ai_sharing"
     public static let currentVersion = "2026-12"
 
     public var id: UUID

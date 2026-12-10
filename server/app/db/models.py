@@ -339,6 +339,18 @@ class Subscription(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
+class AppFeedback(Base):
+    """“我 › 意见反馈”里写的意见。只有文字和 App 版本，不附带记录和画像。"""
+
+    __tablename__ = "app_feedback"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    app_version: Mapped[str] = mapped_column(String(32), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+
+
 SYNCED_TABLES = (MealLog, WaterLog, WeightLog, StateLog, Recommendation, Feedback, Consent)
 USER_TABLES = (*SYNCED_TABLES, MealItem, Profile, UsageDay, ActivityDay, PlaceRating, PlaceReport,
-               Subscription, RefreshToken, Identity)
+               Subscription, AppFeedback, RefreshToken, Identity)

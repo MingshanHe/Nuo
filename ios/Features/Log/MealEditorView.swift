@@ -193,7 +193,7 @@ struct MealEditorView: View {
                 }
                 Button("这次不用", role: .cancel) {}
             } message: {
-                Text("缩小后的照片（不含位置信息）会发给服务器上的视觉模型，识别完不保留。识别结果是估算，保存前请核对。可以在“我”里随时更改。")
+                Text("缩小后的照片（不含位置信息）会经 Nuo 的服务器发给 Anthropic 的 Claude 模型识别，识别完不保留。识别结果是估算，保存前请核对。可以在“我”里随时更改。")
             }
             .task {
                 // 新拍的照片：按用户之前的选择自动识别；还没选过就先问。
@@ -218,7 +218,7 @@ struct MealEditorView: View {
 
     private var photoFooter: String {
         if backend.canRecognizePhoto {
-            return "照片保存在本机。识别时会把缩小后的照片（不含位置信息）发给服务器，识别完不保留。"
+            return "照片保存在本机。识别时会把缩小后的照片（不含位置信息）经服务器发给 Anthropic 的 Claude 模型，识别完不保留。"
         }
         return "照片只保存在本机。现在没有连上识别服务，请在下面手动添加食物。"
     }
